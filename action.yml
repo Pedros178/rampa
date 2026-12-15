@@ -1,0 +1,168 @@
+name: "Rampa: auditoría de accesibilidad"
+description: "Audita la accesibilidad de tu sitio en cada push o pull request, comenta el informe y falla si el puntaje baja del mínimo."
+author: "Pedro Santiago Carrera Guerrero"
+branding:
+  icon: "eye"
+  color: "green"
+
+inputs:
+  target:
+    description: "Qué auditar: una URL (https://… o http://localhost:3000), una carpeta con HTML estático o un archivo .html."
+    required: true
+  min-score:
+    description: "Puntaje mínimo (0-100). Si el sitio queda por debajo, el trabajo falla. Vacío: nunca falla por puntaje."
+    required: false
+    default: ""
+  lang:
+    description: "Idioma del informe: es o en."
+    required: false
+    default: "es"
+  ai:
+    description: "true para usar además el agente de IA de Claude (necesita anthropic-api-key)."
+    required: false
+    default: "false"
+  anthropic-api-key:
+    description: "Clave de la API de Anthropic. Pásala desde un secreto: secrets.ANTHROPIC_API_KEY."
+    required: false
+    default: ""
+  allow-private:
+    description: "Permite auditar localhost y direcciones internas (útil si levantas tu sitio en un paso anterior)."
+    required: false
+    default: "true"
+  out:
+    description: "Carpeta donde se guardan report.json, report.md y badge.svg."
+    required: false
+    default: "rampa-report"
+  comment:
+    description: "En pull requests, publica (y actualiza) un comentario con el informe."
+    required: false
+    default: "true"
+  fix:
+    description: "true para abrir un pull request con las correcciones aplicadas al código fuente."
+    required: false
+    default: "false"
+  source:
+    description: "Carpeta del repositorio con el código del sitio, para fix."
+    required: false
+    default: "."
+  github-token:
+    description: "Token para comentar y abrir el pull request de correcciones."
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  score:
+    description: "Puntaje de accesibilidad (0-100)."
+    value: ${{ steps.audit.outputs.score }}
+  grade:
+    description: "Calificación (A-F)."
+    value: ${{ steps.audit.outputs.grade }}
+  score-after:
+    description: "Puntaje estimado con las correcciones de Rampa."
+    value: ${{ steps.audit.outputs.score-after }}
+  issues:
+    description: "Número de barreras encontradas."
+    value: ${{ steps.audit.outputs.issues }}
+  report:
+    description: "Ruta de report.json."
+    value: ${{ steps.audit.outputs.report }}
+  pr-url:
+    description: "Pull request con las correcciones (si fix es true y hubo cambios)."
+    value: ${{ steps.fix.outputs.pr-url }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Preparar Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Instalar Rampa y Chromium
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm ci --no-audit --no-fund
+        npx playwright install --with-deps chromium
+        npm run build:server
+
+    - name: Auditar
+      id: audit
+      shell: bash
+      env:
+        RAMPA_ROOT: ${{ github.action_path }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_LANG: ${{ inputs.lang }}
+        INPUT_AI: ${{ inputs.ai }}
+        INPUT_ALLOW_PRIVATE: ${{ inputs.allow-private }}
+        INPUT_OUT: ${{ inputs.out }}
+      run: |
+        args=(audit "$INPUT_TARGET" --out "$INPUT_OUT" --lang "$INPUT_LANG")
+        if [ "$INPUT_AI" = "true" ]; then args+=(--ai); fi
+        if [ "$INPUT_ALLOW_PRIVATE" = "true" ]; then args+=(--allow-private); fi
+        node "$RAMPA_ROOT/dist/server/src/cli.js" "${args[@]}"
+
+    - name: Guardar el informe
+      if: always() && steps.audit.outcome != 'skipped'
+      uses: actions/upload-artifact@v4
+      with:
+        name: rampa-report
+        path: ${{ inputs.out }}
+        if-no-files-found: ignore
+
+    - name: Comentar en el pull request
+      if: inputs.comment == 'true' && github.event_name == 'pull_request' && steps.audit.outcome == 'success'
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        INPUT_OUT: ${{ inputs.out }}
+      run: |
+        gh pr comment "$PR_NUMBER" --body-file "$INPUT_OUT/comment.md" --edit-last --create-if-none \
+          || gh pr comment "$PR_NUMBER" --body-file "$INPUT_OUT/comment.md"
+
+    - name: Abrir pull request con las correcciones
+      id: fix
+      if: inputs.fix == 'true' && steps.audit.outcome == 'success'
+      shell: bash
+      env:
+        RAMPA_ROOT: ${{ github.action_path }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        INPUT_AI: ${{ inputs.ai }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_SOURCE: ${{ inputs.source }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        args=(fix "$INPUT_OUT/report.json" --repo "$INPUT_SOURCE" --changed "$RUNNER_TEMP/rampa-changed.txt" --pr-body "$RUNNER_TEMP/rampa-pr.md")
+        if [ "$INPUT_AI" = "true" ]; then args+=(--ai); fi
+        node "$RAMPA_ROOT/dist/server/src/cli.js" "${args[@]}"
+        if [ ! -s "$RUNNER_TEMP/rampa-changed.txt" ]; then
+          echo "Rampa no encontró cambios seguros que aplicar."
+          exit 0
+        fi
+        branch="rampa/correcciones-$RUN_ID"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git checkout -b "$branch"
+        while IFS= read -r file; do git add -- "$file"; done < "$RUNNER_TEMP/rampa-changed.txt"
+        git commit -m "Rampa: correcciones de accesibilidad"
+        git push origin "$branch"
+        url=$(gh pr create --head "$branch" --title "Rampa: correcciones de accesibilidad" --body-file "$RUNNER_TEMP/rampa-pr.md")
+        echo "pr-url=$url" >> "$GITHUB_OUTPUT"
+        echo "Pull request: $url"
+
+    - name: Comprobar el puntaje mínimo
+      if: inputs.min-score != '' && steps.audit.outcome == 'success'
+      shell: bash
+      env:
+        SCORE: ${{ steps.audit.outputs.score }}
+        MIN_SCORE: ${{ inputs.min-score }}
+      run: |
+        if awk -v s="$SCORE" -v m="$MIN_SCORE" 'BEGIN { exit !(s + 0 < m + 0) }'; then
+          echo "::error title=Rampa::El puntaje de accesibilidad ($SCORE) está por debajo del mínimo ($MIN_SCORE)."
+          exit 1
+        fi
+        echo "Puntaje $SCORE ≥ mínimo $MIN_SCORE."

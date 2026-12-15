@@ -137,6 +137,17 @@ export class AuditSession {
     return this.assets.save(name, buffer);
   }
 
+  /** Captura reducida de lo que se ve en pantalla en este momento (para «Vívelo»). */
+  async screenshotFrame(name: string, scale = 0.6): Promise<string> {
+    const pos = await this.page.evaluate<{ x: number; y: number }>("({ x: window.scrollX, y: window.scrollY })");
+    const { data } = await this.cdp.send("Page.captureScreenshot", {
+      format: "jpeg",
+      quality: 62,
+      clip: { x: pos.x, y: pos.y, width: config.viewport.width, height: config.viewport.height, scale },
+    });
+    return this.assets.save(name, Buffer.from(data, "base64"));
+  }
+
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;

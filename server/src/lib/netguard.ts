@@ -78,7 +78,8 @@ export class NetGuard {
   private cache = new Map<string, Promise<boolean>>();
 
   constructor(
-    private readonly options: { allowLoopbackPort?: number; resolver?: Resolver } = {},
+    /** allowPrivate: solo para la CLI (tu propia máquina o CI), nunca para el servidor público. */
+    private readonly options: { allowLoopbackPort?: number; resolver?: Resolver; allowPrivate?: boolean } = {},
   ) {}
 
   async isAllowedUrl(raw: string): Promise<boolean> {
@@ -90,6 +91,7 @@ export class NetGuard {
     }
     if (url.protocol === "data:" || url.protocol === "blob:" || url.protocol === "about:") return true;
     if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (this.options.allowPrivate) return true;
     if (this.options.allowLoopbackPort && isLoopbackHost(url.hostname)) {
       return Number(url.port || (url.protocol === "https:" ? 443 : 80)) === this.options.allowLoopbackPort;
     }

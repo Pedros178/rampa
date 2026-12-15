@@ -1,0 +1,50 @@
+{
+  "id": "mx-estados",
+  "lang": "es",
+  "title": {
+    "es": "Gobiernos estatales de México",
+    "en": "Mexican state governments"
+  },
+  "description": {
+    "es": "Los portales principales de las 32 entidades federativas. Son los sitios donde la gente hace trámites, paga impuestos y busca servicios: deberían funcionar para todas las personas.",
+    "en": "The main portals of Mexico's 32 states. People use them to do paperwork, pay taxes and find services: they should work for everyone."
+  },
+  "note": {
+    "es": "Las direcciones se escribieron a mano y pueden cambiar. Si alguna ya no responde, el sitio aparece como «no se pudo auditar» en lugar de recibir un puntaje.",
+    "en": "The addresses were written by hand and may change. If one no longer responds, the site shows as “couldn't be audited” instead of getting a score."
+  },
+  "sites": [
+    { "name": "Aguascalientes", "url": "https://www.aguascalientes.gob.mx/" },
+    { "name": "Baja California", "url": "https://www.bajacalifornia.gob.mx/" },
+    { "name": "Baja California Sur", "url": "https://www.bcs.gob.mx/" },
+    { "name": "Campeche", "url": "https://www.campeche.gob.mx/" },
+    { "name": "Chiapas", "url": "https://www.chiapas.gob.mx/" },
+    { "name": "Chihuahua", "url": "https://www.chihuahua.gob.mx/" },
+    { "name": "Ciudad de México", "url": "https://www.cdmx.gob.mx/" },
+    { "name": "Coahuila", "url": "https://www.coahuila.gob.mx/" },
+    { "name": "Colima", "url": "https://www.col.gob.mx/" },
+    { "name": "Durango", "url": "https://www.durango.gob.mx/" },
+    { "name": "Estado de México", "url": "https://www.edomex.gob.mx/" },
+    { "name": "Guanajuato", "url": "https://www.guanajuato.gob.mx/" },
+    { "name": "Guerrero", "url": "https://www.guerrero.gob.mx/" },
+    { "name": "Hidalgo", "url": "https://www.hidalgo.gob.mx/" },
+    { "name": "Jalisco", "url": "https://www.jalisco.gob.mx/" },
+    { "name": "Michoacán", "url": "https://www.michoacan.gob.mx/" },
+    { "name": "Morelos", "url": "https://www.morelos.gob.mx/" },
+    { "name": "Nayarit", "url": "https://www.nayarit.gob.mx/" },
+    { "name": "Nuevo León", "url": "https://www.nl.gob.mx/" },
+    { "name": "Oaxaca", "url": "https://www.oaxaca.gob.mx/" },
+    { "name": "Puebla", "url": "https://www.puebla.gob.mx/" },
+    { "name": "Querétaro", "url": "https://www.queretaro.gob.mx/" },
+    { "name": "Quintana Roo", "url": "https://www.qroo.gob.mx/" },
+    { "name": "San Luis Potosí", "url": "https://www.slp.gob.mx/" },
+    { "name": "Sinaloa", "url": "https://www.sinaloa.gob.mx/" },
+    { "name": "Sonora", "url": "https://www.sonora.gob.mx/" },
+    { "name": "Tabasco", "url": "https://www.tabasco.gob.mx/" },
+    { "name": "Tamaulipas", "url": "https://www.tamaulipas.gob.mx/" },
+    { "name": "Tlaxcala", "url": "https://www.tlaxcala.gob.mx/" },
+    { "name": "Veracruz", "url": "https://www.veracruz.gob.mx/" },
+    { "name": "Yucatán", "url": "https://www.yucatan.gob.mx/" },
+    { "name": "Zacatecas", "url": "https://www.zacatecas.gob.mx/" }
+  ]
+}

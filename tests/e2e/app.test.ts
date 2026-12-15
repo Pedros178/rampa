@@ -10,12 +10,13 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AuditEvent, AuditReport } from "../../shared/types";
+import type { AuditEvent, AuditReport, IndexResult, IndexSummary } from "../../shared/types";
 
 let server: ChildProcess;
 let base = "";
 let dataDir = "";
 let browser: Browser;
+const ADMIN_TOKEN = "e2e-admin-token-0123456789";
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -34,7 +35,16 @@ beforeAll(async () => {
   dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "rampa-e2e-"));
   base = `http://127.0.0.1:${port}`;
   server = spawn(process.execPath, ["dist/server/src/index.js"], {
-    env: { ...process.env, PORT: String(port), RAMPA_DATA_DIR: dataDir, ANTHROPIC_API_KEY: "", RAMPA_LIMIT_RULES_PER_DAY: "50" },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      RAMPA_DATA_DIR: dataDir,
+      ANTHROPIC_API_KEY: "",
+      RAMPA_LIMIT_RULES_PER_DAY: "50",
+      // El índice se lanza a mano en su prueba (así no compite con las demás auditorías).
+      RAMPA_INDEX_AUTORUN: "0",
+      RAMPA_ADMIN_TOKEN: ADMIN_TOKEN,
+    },
     stdio: "inherit",
   });
   for (let i = 0; i < 100; i++) {
@@ -110,14 +120,29 @@ describe("API", () => {
     const events = await collectEvents(id);
     expect(events.at(-1)).toEqual({ type: "done", reportId: id });
     const phases = events.filter((e) => e.type === "phase" && e.state !== "start").map((e) => (e as { phase: string }).phase);
-    expect(phases).toEqual(["load", "rules", "keyboard", "screenreader", "vision", "agent", "fixes", "report"]);
+    expect(phases).toEqual(["load", "rules", "keyboard", "screenreader", "vision", "adapt", "agent", "fixes", "report"]);
     expect(events.some((e) => e.type === "frame")).toBe(true);
     expect(events.some((e) => e.type === "focus" && !e.visible)).toBe(true);
 
     const report = (await (await fetch(`${base}/api/reports/${id}`)).json()) as AuditReport;
     const ruleIds = new Set(report.issues.flatMap((i) => i.ruleIds));
     // Las barreras plantadas en la tienda de demostración se detectan todas.
-    for (const rule of ["image-alt", "button-name", "color-contrast", "html-has-lang", "document-title", "meta-viewport", "rampa-focus-visible", "rampa-keyboard-unreachable", "rampa-generic-link", "rampa-bad-alt"]) {
+    for (const rule of [
+      "image-alt",
+      "button-name",
+      "color-contrast",
+      "html-has-lang",
+      "document-title",
+      "meta-viewport",
+      "rampa-focus-visible",
+      "rampa-keyboard-unreachable",
+      "rampa-generic-link",
+      "rampa-bad-alt",
+      "rampa-reflow",
+      "rampa-text-spacing",
+      "rampa-reading-level",
+      "target-size",
+    ]) {
       expect(ruleIds.has(rule), rule).toBe(true);
     }
     expect(report.scoreBefore.value).toBeLessThan(40);
@@ -127,9 +152,54 @@ describe("API", () => {
     expect(report.screenReader.problems).toBeGreaterThan(0);
     expect(report.vision).toHaveLength(6);
 
+    // Zoom al 400 %: el CSS que propone Rampa se probó en la página y elimina el scroll horizontal.
+    expect(report.adapt?.reflow.overflowPx).toBeGreaterThan(0);
+    expect(report.adapt?.reflow.after).toMatchObject({ overflowPx: 0, clipped: 0 });
+    expect(report.adapt?.touch.counts.fail).toBeGreaterThan(0);
+    // Vívelo: con teclado no se puede comprar; con las correcciones, sí.
+    expect(report.experience?.before.outcome).toBe("blocked");
+    expect(report.experience?.after?.outcome).toBe("success");
+
+    // Insignia para el README.
+    const badge = await fetch(`${base}/api/reports/${id}/badge.svg`);
+    expect(badge.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await badge.text()).toContain(`${report.scoreBefore.value} · ${report.scoreBefore.grade}`);
+
     // Las imágenes del informe existen y no se puede salir de la carpeta del informe.
     expect((await fetch(`${base}${report.page.before}`)).headers.get("content-type")).toBe("image/jpeg");
     expect((await fetch(`${base}/api/reports/${id}/assets/..%2F..%2Fpackage.json`)).status).toBe(404);
+  });
+});
+
+describe("Índice público", () => {
+  it("protects the run endpoint with the admin token", async () => {
+    const run = (token?: string) =>
+      fetch(`${base}/api/index/muestra/run`, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: "{}" });
+    expect((await run()).status).toBe(401);
+    expect((await run("wrong-token")).status).toBe(401);
+    const missing = await fetch(`${base}/api/index/no-existe/run`, { method: "POST", headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
+    expect(missing.status).toBe(404);
+  });
+
+  it("audits the sample set and ranks the three versions of the store", async () => {
+    const list = (await (await fetch(`${base}/api/index`)).json()) as IndexSummary[];
+    expect(list.map((s) => s.set.id)).toContain("muestra");
+
+    const res = await fetch(`${base}/api/index/muestra/run`, { method: "POST", headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
+    expect(res.status).toBe(202);
+    let index: IndexResult | null = null;
+    for (let i = 0; i < 300; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      index = (await (await fetch(`${base}/api/index/muestra`)).json()) as IndexResult;
+      if (index.stats && !index.running) break;
+    }
+    expect(index?.stats?.audited).toBe(3);
+    const scores = Object.fromEntries(index!.entries.map((e) => [e.url, e.score ?? -1]));
+    // Original < después de «rampa fix» < corregida por completo.
+    expect(scores["demo"]).toBeLessThan(scores["demo:/a-medias/"]);
+    expect(scores["demo:/a-medias/"]).toBeLessThan(scores["demo:/mejorada/"]);
+    expect(scores["demo:/mejorada/"]).toBeGreaterThanOrEqual(90);
+    expect(index!.stats!.keyboardBlocked).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -142,7 +212,16 @@ describe("UI", () => {
     await page.getByRole("button", { name: /sample shop/i }).click();
     await page.waitForURL(/\/a\/[A-Za-z0-9_-]+$/);
     await page.getByRole("heading", { name: "Issues found" }).waitFor({ timeout: 120_000 });
-    for (const name of ["What your page sounds like with a screen reader", "The keyboard path", "How other people see your page", "Before and after the fixes", "Technical details"]) {
+    for (const name of [
+      "Live it: walk in their shoes",
+      "What your page sounds like with a screen reader",
+      "The keyboard path",
+      "How other people see your page",
+      "Zoom, reading and motor",
+      "Before and after the fixes",
+      "Fix it in your code",
+      "Technical details",
+    ]) {
       expect(await page.getByRole("heading", { name }).count(), name).toBe(1);
     }
     expect(await page.getByRole("article").count()).toBeGreaterThan(8);
@@ -166,6 +245,13 @@ describe("UI", () => {
     const reports = await fs.readdir(path.join(dataDir, "reports"));
     await page.goto(`${base}/a/${reports[0]}`);
     await page.getByRole("heading", { name: /Problemas encontrados|Issues found/ }).waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+
+    await page.goto(`${base}/indice`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.goto(`${base}/indice/muestra`);
+    await page.getByRole("region", { name: /Ranking/ }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
     await page.close();
   });

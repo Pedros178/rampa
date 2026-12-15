@@ -2,14 +2,10 @@ import { ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang, SpeechLine } from "../../../shared/types";
 import { useI18n } from "../lib/i18n";
+import { pickVoice } from "../lib/speech";
 import { PageCanvas } from "./PageCanvas";
 
 const RATES = [0.8, 1, 1.4, 1.8];
-
-function pickVoice(lang: Lang): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis?.getVoices() ?? [];
-  return voices.find((v) => v.lang.toLowerCase().startsWith(lang) && v.localService) ?? voices.find((v) => v.lang.toLowerCase().startsWith(lang)) ?? null;
-}
 
 export function ScreenReaderPlayer({ lines, image, lang }: { lines: SpeechLine[]; image: string; lang: Lang }) {
   const { t } = useI18n();

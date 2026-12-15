@@ -16,6 +16,7 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/server/demo-site ./server/demo-site
+COPY --from=build /app/server/index-sets ./server/index-sets
 RUN mkdir -p /data && chown pwuser:pwuser /data
 # Usuario sin privilegios que ya trae la imagen de Playwright.
 # Sin instrucción VOLUME (Railway la rechaza): monta el volumen al correr, p. ej. docker run -v rampa-data:/data.

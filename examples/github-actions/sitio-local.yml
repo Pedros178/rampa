@@ -1,0 +1,36 @@
+# Audita tu sitio ANTES de publicarlo: lo construye, lo levanta en el runner y lo audita en localhost.
+# Así cada pull request muestra si empeora la accesibilidad, sin necesidad de un entorno de pruebas.
+name: Accesibilidad (sitio local)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  rampa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Cambia estos pasos por los de tu proyecto.
+      - run: npm ci
+      - run: npm run build
+      - run: npx --yes serve -l 4173 dist &
+      - run: npx --yes wait-on http://localhost:4173
+
+      - uses: Pedros178/rampa@main
+        with:
+          target: http://localhost:4173
+          min-score: 85
+
+      # ¿Es HTML estático sin compilar? Basta con la carpeta:
+      # - uses: Pedros178/rampa@main
+      #   with:
+      #     target: ./public

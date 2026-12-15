@@ -1,0 +1,154 @@
+/* Estilos de la versión «a medias»: los originales más las correcciones automáticas de `rampa fix`. */
+* { box-sizing: border-box; }
+*:focus:not(:focus-visible) { outline: none; } /* ← el error más común: el foco del teclado se vuelve invisible */
+body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #3b302a; background: #fbf7f2; }
+a { color: #b5523b; text-decoration: none; }
+
+.topbar { background: #2f5d62; text-align: center; padding: 8px; font: 13px/1.4 system-ui, sans-serif; }
+.topbar a { color: #c0d3d5; }
+
+.header { display: flex; align-items: center; justify-content: space-between; padding: 20px 48px; background: #fbf7f2; }
+.logo { font-size: 30px; font-weight: 700; letter-spacing: -1px; }
+.logo span { color: #b5523b; }
+.nav { display: flex; gap: 32px; font: 15px system-ui, sans-serif; }
+.nav a { color: #3b302a; }
+.actions { display: flex; gap: 10px; }
+.icon { position: relative; border: 0; background: #efe5da; color: #3b302a; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.badge { position: absolute; top: -4px; right: -4px; background: #b5523b; color: #fff; font: 11px system-ui; border-radius: 10px; padding: 2px 6px; }
+
+.hero { position: relative; margin: 0 48px; border-radius: 28px; overflow: hidden; }
+.hero-img { width: 100%; display: block; height: 420px; object-fit: cover; }
+.hero-text { position: absolute; left: 56px; top: 64px; max-width: 470px; }
+.hero h1 { font-size: 46px; line-height: 1.05; margin: 0 0 16px; letter-spacing: -1px; }
+.lead { color: #a8968a; font: 18px/1.5 system-ui, sans-serif; margin: 0 0 28px; }
+.btn { display: inline-block; background: #e9a178; color: #3d3d3d; padding: 14px 28px; border-radius: 999px; font: 600 16px system-ui, sans-serif; cursor: pointer; }
+
+.section { padding: 56px 48px 8px; }
+.section-title { font-size: 30px; margin: 0 0 24px; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.card { background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 30px rgba(59, 48, 42, 0.08); }
+.card img { width: 100%; height: 220px; object-fit: cover; display: block; }
+.card-body { padding: 18px 22px 22px; }
+.card h5 { font-size: 22px; margin: 0 0 6px; }
+.muted { color: #766e68; font: 15px/1.5 system-ui, sans-serif; margin: 0 0 8px; }
+.wide { max-width: 640px; }
+.price { font: 700 20px system-ui, sans-serif; margin: 6px 0 14px; color: #998c82; }
+/* ← alto y ancho fijos con overflow oculto: si la persona aumenta el espaciado, el texto se corta */
+.add { display: inline-block; width: 138px; height: 40px; padding: 10px 0; line-height: 20px; overflow: hidden; white-space: nowrap; text-align: center; background: #3b302a; color: #fff; border-radius: 999px; font: 600 14px/20px system-ui, sans-serif; cursor: pointer; margin-right: 12px; vertical-align: middle; }
+.more { font: 14px system-ui, sans-serif; color: #91695a; }
+
+.taller { padding-bottom: 24px; }
+.newsletter { margin: 40px 48px; padding: 40px; background: #efe5da; border-radius: 24px; }
+.form { display: flex; gap: 12px; }
+.form input { flex: 1; max-width: 420px; padding: 14px 18px; border: 0; border-radius: 999px; font: 16px system-ui, sans-serif; }
+.subscribe { border: 0; background: #f4a261; color: #3d3d3d; padding: 14px 26px; border-radius: 999px; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+
+.envios { padding-bottom: 24px; }
+.legal { max-width: 760px; font: 15px/1.6 system-ui, sans-serif; color: #5b4f47; margin: 0 0 12px; }
+
+.footer { padding: 32px 48px 120px; font: 14px/1.6 system-ui, sans-serif; color: #746e6a; }
+.footer a { color: #87665b; }
+/* ← íconos de 14 px pegados entre sí: imposibles de tocar con temblor en las manos */
+.social { display: flex; gap: 2px; margin-top: 8px; }
+.social a { display: block; width: 18px; height: 18px; line-height: 0; padding: 2px; color: #8a7d74; }
+
+.cookies { position: fixed; left: 24px; bottom: 24px; background: #fff; padding: 14px 18px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); font: 14px system-ui, sans-serif; color: #776e69; }
+.accept { margin-left: 12px; color: #95674d; font-weight: 700; cursor: pointer; }
+
+.toast { position: fixed; right: 24px; bottom: 24px; background: #2f5d62; color: #fff; padding: 12px 18px; border-radius: 12px; font: 14px system-ui, sans-serif; opacity: 0; transition: opacity 0.2s; }
+.toast.show { opacity: 1; }
+
+/* ── Rampa: correcciones de accesibilidad ── */
+/* WCAG 2.4.7 · foco visible al navegar con teclado */
+:focus-visible {
+  outline: 3px solid #2563eb !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 6px rgba(37,99,235,.25) !important;
+}
+
+/* WCAG 1.4.10 · la página se reacomoda con zoom al 400 % */
+@media (max-width: 480px) {
+  .nav {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    width: auto !important;
+    flex-wrap: wrap !important;
+  }
+  .header {
+    flex-wrap: wrap !important;
+    row-gap: 12px !important;
+  }
+  .actions {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    flex-wrap: wrap !important;
+  }
+  .form > input {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    width: auto !important;
+  }
+  .form {
+    flex-wrap: wrap !important;
+    row-gap: 12px !important;
+  }
+  .subscribe {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+  }
+  .hero-text > h1 {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+  }
+  .hero-text {
+    position: static !important;
+  }
+  .lead {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+  }
+  .btn {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+  }
+  .add {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    white-space: normal !important;
+  }
+  .grid {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+}
+
+/* WCAG 1.4.1 · los enlaces dentro del texto se distinguen sin depender del color */
+p a, li a {
+  text-decoration: underline;
+}
+
+/* WCAG 1.4.12 · el texto no se corta si la persona aumenta el espaciado */
+.add {
+  height: auto !important;
+  min-height: 40px;
+  max-height: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+  width: auto !important;
+}

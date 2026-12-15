@@ -10,3 +10,6 @@ docs
 !.env.example
 *.log
 .DS_Store
+scripts
+examples
+rampa-report

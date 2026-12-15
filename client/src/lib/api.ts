@@ -1,4 +1,4 @@
-import type { AuditEvent, AuditReport, CreateAuditRequest, PublicConfig } from "../../../shared/types";
+import type { AuditEvent, AuditReport, CreateAuditRequest, IndexResult, IndexSummary, PublicConfig } from "../../../shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -22,6 +22,8 @@ export const api = {
       json<{ id: string; mode: "ai" | "rules"; notice?: string }>(r),
     ),
   report: (id: string) => fetch(`/api/reports/${encodeURIComponent(id)}`).then((r) => json<AuditReport>(r)),
+  indexList: () => fetch("/api/index").then((r) => json<IndexSummary[]>(r)),
+  index: (id: string) => fetch(`/api/index/${encodeURIComponent(id)}`).then((r) => json<IndexResult>(r)),
   /** Suscripción en vivo (Server-Sent Events). Devuelve la función para cerrarla. */
   events: (id: string, onEvent: (e: AuditEvent) => void): (() => void) => {
     const source = new EventSource(`/api/audits/${encodeURIComponent(id)}/events`);

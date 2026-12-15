@@ -4,6 +4,9 @@
   "private": true,
   "description": "Agente de IA que audita la accesibilidad de cualquier sitio web navegándolo como lo haría una persona con discapacidad, y entrega las correcciones listas.",
   "type": "module",
+  "bin": {
+    "rampa": "dist/server/src/cli.js"
+  },
   "engines": {
     "node": ">=22.9"
   },
@@ -17,7 +20,10 @@
     "start": "node --env-file-if-exists=.env dist/server/src/index.js",
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts"
+    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts",
+    "rampa": "tsx --env-file-if-exists=.env server/src/cli.ts",
+    "audit": "tsx --env-file-if-exists=.env server/src/cli.ts audit",
+    "index": "tsx --env-file-if-exists=.env server/src/cli.ts index"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

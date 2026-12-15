@@ -34,6 +34,10 @@ export const config = {
   limitAiGlobalPerDay: int("RAMPA_LIMIT_AI_GLOBAL_PER_DAY", 40),
   limitRulesPerDay: int("RAMPA_LIMIT_RULES_PER_DAY", 20),
   chromiumPath: process.env.RAMPA_CHROMIUM_PATH || undefined,
+  /** Token para lanzar el índice público desde la API (POST /api/index/:set/run). Vacío: desactivado. */
+  adminToken: process.env.RAMPA_ADMIN_TOKEN || "",
+  /** Audita sola la muestra del índice al arrancar si aún no hay resultados. */
+  indexAutorun: process.env.RAMPA_INDEX_AUTORUN !== "0",
   navigationTimeoutMs: int("RAMPA_NAV_TIMEOUT_S", 25) * 1000,
   auditTimeoutMs: int("RAMPA_AUDIT_TIMEOUT_S", 480) * 1000,
   ai: {

@@ -1,19 +1,22 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { customAlphabet } from "nanoid";
 import { z } from "zod";
-import type { AuditEvent, AuditReport, PublicConfig } from "../../shared/types.js";
+import type { AuditEvent, AuditReport, IndexResult, IndexSummary, PublicConfig } from "../../shared/types.js";
 import { runAudit } from "./audit/runAudit.js";
 import { config } from "./config.js";
 import { ASSET_NAME, REPORT_ID } from "./lib/assets.js";
+import { badgeSvg } from "./lib/badge.js";
 import { getBrowser } from "./lib/browser.js";
+import { newId } from "./lib/ids.js";
 import { NetGuard, normalizeUrl, UrlRejectedError, type Resolver } from "./lib/netguard.js";
 import { DailyLimiter } from "./lib/rateLimit.js";
 import { JobQueue } from "./jobs/queue.js";
+import { isRunning, readIndex, runIndex } from "./index/runner.js";
+import { getSet, loadSets, setInfo } from "./index/sets.js";
 
-const newId = customAlphabet("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", 14);
 
 const CreateAudit = z.object({
   url: z.string().min(1).max(2048),
@@ -190,6 +193,60 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
     }
   });
 
+  // Insignia para el README: ![accesibilidad](https://tu-rampa/api/reports/<id>/badge.svg)
+  app.get("/api/reports/:id/badge.svg", async (req, res) => {
+    const id = String(req.params.id);
+    const lang = req.query.lang === "en" ? "en" : req.query.lang === "es" ? "es" : null;
+    res.type("image/svg+xml");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    if (!REPORT_ID.test(id)) return res.status(404).send(badgeSvg(null, lang ?? "es"));
+    try {
+      const report = JSON.parse(await fsp.readFile(reportPath(id), "utf8")) as AuditReport;
+      res.send(badgeSvg(report.scoreBefore, lang ?? report.lang));
+    } catch {
+      res.status(404).send(badgeSvg(null, lang ?? "es"));
+    }
+  });
+
+  // Índice público de accesibilidad: rankings de conjuntos de sitios (server/index-sets).
+  app.get("/api/index", (_req, res) => {
+    const body: IndexSummary[] = loadSets().map((s) => {
+      const r = readIndex(s.id);
+      return {
+        set: setInfo(s),
+        sites: s.sites.length,
+        updatedAt: r?.updatedAt ?? null,
+        stats: r?.stats ?? null,
+        running: r?.running && isRunning(s.id) ? r.running : undefined,
+      };
+    });
+    res.setHeader("Cache-Control", "no-cache");
+    res.json(body);
+  });
+
+  app.get("/api/index/:set", (req, res) => {
+    const set = getSet(String(req.params.set));
+    if (!set) return res.status(404).json({ error: "not_found" });
+    const r = readIndex(set.id);
+    const body: IndexResult = r
+      ? { ...r, set: setInfo(set), running: r.running && isRunning(set.id) ? r.running : undefined }
+      : { set: setInfo(set), updatedAt: null, entries: [], stats: null };
+    res.setHeader("Cache-Control", "no-cache");
+    res.json(body);
+  });
+
+  app.post("/api/index/:set/run", (req, res) => {
+    if (!config.adminToken) return res.status(404).json({ error: "not_found" });
+    const given = (req.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!sameSecret(given, config.adminToken)) return res.status(401).json({ error: "unauthorized" });
+    const set = getSet(String(req.params.set));
+    if (!set) return res.status(404).json({ error: "not_found" });
+    if (isRunning(set.id)) return res.status(409).json({ error: "already_running" });
+    const useAI = req.body?.ai === true && config.ai.apiKeyPresent;
+    void runIndex(set, { useAI }).catch((err) => console.error(`Índice ${set.id}:`, err));
+    res.status(202).json({ ok: true, sites: set.sites.length, mode: useAI ? "ai" : "rules" });
+  });
+
   app.get("/api/reports/:id/assets/:file", (req, res) => {
     const id = String(req.params.id);
     const file = String(req.params.file);
@@ -213,6 +270,13 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
   });
 
   return { app, queue };
+}
+
+/** Compara secretos en tiempo constante. */
+function sameSecret(a: string, b: string): boolean {
+  const ha = crypto.createHash("sha256").update(a).digest();
+  const hb = crypto.createHash("sha256").update(b).digest();
+  return a.length > 0 && crypto.timingSafeEqual(ha, hb);
 }
 
 function reportPath(id: string): string {

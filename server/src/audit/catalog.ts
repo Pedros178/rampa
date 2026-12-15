@@ -261,6 +261,48 @@ export const CATALOG: Record<string, CatalogEntry> = {
       fix: "Describe what the image shows and why it matters on that page.",
     },
   },
+  "rampa-reflow": {
+    personas: ["low_vision"],
+    impact: "serious",
+    es: {
+      title: "Con zoom al 400 % la página se sale de la pantalla",
+      explanation: "Muchas personas con baja visión agrandan el texto al 400 %. Si la página no se reacomoda, tienen que desplazarse a los lados en cada renglón y pierden el hilo (o ni siquiera ven parte del contenido).",
+      fix: "Usa diseños fluidos: anchos en %, max-width: 100 %, flex-wrap y una sola columna en pantallas angostas. Rampa probó en la página el CSS de abajo y quitó el scroll horizontal.",
+    },
+    en: {
+      title: "At 400% zoom the page spills off the screen",
+      explanation: "Many people with low vision zoom text to 400%. If the page doesn't reflow, they have to scroll sideways on every line and lose their place (or never see part of the content).",
+      fix: "Use fluid layouts: widths in %, max-width: 100%, flex-wrap and a single column on narrow screens. Rampa tried the CSS below on the page and it removed the horizontal scroll.",
+    },
+  },
+  "rampa-text-spacing": {
+    personas: ["cognitive", "low_vision"],
+    impact: "moderate",
+    es: {
+      title: "El texto se corta si se aumenta el espaciado",
+      explanation: "Muchas personas con dislexia o baja visión usan más espacio entre letras, palabras y renglones. Con alturas fijas y overflow: hidden, el texto queda cortado y no se puede leer.",
+      fix: "Evita alturas fijas en cajas con texto: usa min-height, deja que el texto se acomode en varias líneas (white-space: normal) y no ocultes lo que se desborda.",
+    },
+    en: {
+      title: "Text gets cut off when spacing is increased",
+      explanation: "Many people with dyslexia or low vision use more space between letters, words and lines. With fixed heights and overflow: hidden, the text gets cut and can't be read.",
+      fix: "Avoid fixed heights on boxes with text: use min-height, let the text wrap (white-space: normal) and don't hide what overflows.",
+    },
+  },
+  "rampa-reading-level": {
+    personas: ["cognitive"],
+    impact: "moderate",
+    es: {
+      title: "Textos difíciles de entender",
+      explanation: "Frases muy largas y palabras rebuscadas dejan fuera a personas con discapacidad intelectual, dislexia, baja escolaridad o que no leen en su idioma materno. También cansan a todos los demás.",
+      fix: "Escribe en lectura fácil: frases de menos de 20 palabras, una idea por frase, palabras comunes y voz activa. Con IA, Rampa propone una versión fácil de los párrafos más difíciles.",
+    },
+    en: {
+      title: "Text that's hard to understand",
+      explanation: "Very long sentences and fancy words shut out people with intellectual disabilities, dyslexia, little schooling or who aren't reading in their first language. They tire everyone else too.",
+      fix: "Write in plain language: sentences under 20 words, one idea per sentence, common words and active voice. With AI, Rampa proposes an easy version of the hardest paragraphs.",
+    },
+  },
 };
 
 export function entry(ruleId: string, lang: Lang): { title: string; explanation: string; fix: string; personas: Persona[]; impact?: Impact } | null {

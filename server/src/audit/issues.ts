@@ -91,6 +91,21 @@ function exampleAfter(ruleId: string, html: string, lang: Lang, extra: { color?:
   }
 }
 
+/**
+ * Lo mismo que hace «rampa fix» en el código: el elemento entra en el orden del Tab como botón.
+ * (En el código también se agrega la activación con Enter o Espacio; aquí no, porque los atributos on* no se aplican en la página.)
+ */
+function unreachablePatches(u: { selector: string; html: string }): Patch[] {
+  const open = u.html.match(/^<([a-zA-Z][\w-]*)([^>]*)>?/);
+  if (!open) return [];
+  const tag = open[1].toLowerCase();
+  const attrs = open[2] ?? "";
+  if (["button", "input", "select", "textarea"].includes(tag) || /\stabindex\s*=/i.test(attrs)) return [];
+  const patches: Patch[] = [{ op: "set_attribute", selector: u.selector, name: "tabindex", value: "0" }];
+  if (!/\srole\s*=/i.test(attrs)) patches.push({ op: "set_attribute", selector: u.selector, name: "role", value: "button" });
+  return patches;
+}
+
 const FOCUS_CSS = ":focus-visible{outline:3px solid #2563eb !important;outline-offset:2px !important;box-shadow:0 0 0 6px rgba(37,99,235,.25) !important}";
 
 /** Correcciones seguras que se pueden aplicar sin IA. */
@@ -215,7 +230,7 @@ export function buildRuleIssues(f: RuleFindings, lang: Lang): Issue[] {
       ruleIds: ["rampa-keyboard-unreachable"],
       count: k.unreachable.length,
       boxes: boxes(k.unreachable.map((u) => u.box)),
-      patches: [],
+      patches: k.unreachable.flatMap(unreachablePatches),
       autoFixed: false,
     });
   }
@@ -288,6 +303,11 @@ export function buildRuleIssues(f: RuleFindings, lang: Lang): Issue[] {
     });
   }
 
-  const order: Record<Impact, number> = { critical: 0, serious: 1, moderate: 2, minor: 3 };
-  return issues.sort((a, b) => order[a.impact] - order[b.impact] || b.count - a.count);
+  return sortIssues(issues);
+}
+
+const ORDER: Record<Impact, number> = { critical: 0, serious: 1, moderate: 2, minor: 3 };
+
+export function sortIssues(issues: Issue[]): Issue[] {
+  return issues.sort((a, b) => ORDER[a.impact] - ORDER[b.impact] || b.count - a.count);
 }

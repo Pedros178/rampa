@@ -5,7 +5,7 @@
  */
 export const INPAGE_HELPERS = String.raw`
 (() => {
-  if (window.__rampa && window.__rampa.v === 3) return;
+  if (window.__rampa && window.__rampa.v === 6) return;
 
   const cssEscape = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/[^a-zA-Z0-9_-]/g, (c) => "\\" + c));
 
@@ -30,6 +30,26 @@ export const INPAGE_HELPERS = String.raw`
     }
     if (parts.length && !parts[0].startsWith("#")) parts.unshift("html");
     return parts.join(" > ");
+  }
+
+  const CLASS_OK = /^[A-Za-z_][\w-]*$/;
+  const CLASS_STATE = /^(is-|has-|js-)|^(active|open|show|hidden|selected|current)$/;
+
+  /**
+   * Selector para una corrección de CSS, como lo escribiría una persona: por id o por clase
+   * (así cubre a todos los elementos del mismo tipo, como cada botón «Añadir»). Si no hay, usa la ruta única.
+   */
+  function fixSelector(el, depth = 0) {
+    if (!(el instanceof Element)) return "";
+    if (el.id && CLASS_OK.test(el.id) && document.querySelectorAll("#" + el.id).length === 1) return "#" + el.id;
+    const cls = Array.from(el.classList).filter((c) => CLASS_OK.test(c) && !CLASS_STATE.test(c));
+    if (cls.length) return "." + cls.join(".");
+    const parent = el.parentElement;
+    if (depth < 2 && parent && parent !== document.body && parent !== document.documentElement) {
+      const up = fixSelector(parent, depth + 1);
+      if (up && !up.startsWith("html")) return up + " > " + el.localName;
+    }
+    return depth === 0 ? uniqueSelector(el) : "";
   }
 
   function pageBox(el) {
@@ -71,7 +91,10 @@ export const INPAGE_HELPERS = String.raw`
     const svgTitle = el.querySelector && el.querySelector("svg title");
     if (svgTitle) return text(svgTitle, 80);
     const title = el.getAttribute && el.getAttribute("title");
-    return title ? title.trim() : "";
+    if (title && title.trim()) return title.trim();
+    // Como Chrome (HTML-AAM): el placeholder es el último recurso para nombrar un campo.
+    const placeholder = el.getAttribute && el.getAttribute("placeholder");
+    return placeholder ? placeholder.trim() : "";
   }
 
   function role(el) {
@@ -285,6 +308,236 @@ export const INPAGE_HELPERS = String.raw`
     return best[1] > 3 ? best[0] : "en";
   }
 
-  window.__rampa = { v: 3, uniqueSelector, pageBox, viewportBox, accName, role, active, stylesOf, indicatorVisible, unreachableClickables, boxOf, boxesOf, describe, docSize, applyPatches, warmUp, guessLang };
+
+  // ---------- Zoom al 400 % (WCAG 1.4.10): la página debe caber en 320 px sin scroll horizontal ----------
+
+  function isFixedOrInside(el) {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const p = getComputedStyle(a).position;
+      if (p === "fixed" || p === "sticky") return p === "fixed";
+    }
+    return false;
+  }
+
+  /** Textos que quedan cortados por un contenedor con overflow oculto (no por una zona con scroll). */
+  function clippedByAncestor() {
+    const out = [];
+    for (const el of document.body ? document.body.querySelectorAll("*") : []) {
+      if (out.length >= 300) break;
+      if (!ownText(el) || !isVisible(el) || isFixedOrInside(el)) continue;
+      const r = el.getBoundingClientRect();
+      let clipped = false;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const ox = getComputedStyle(a).overflowX;
+        if (ox === "visible") continue;
+        if (ox === "auto" || ox === "scroll") break; // se puede desplazar: el contenido no se pierde
+        const ar = a.getBoundingClientRect();
+        clipped = r.right > ar.right + 2 || r.left < ar.left - 2;
+        break;
+      }
+      if (!clipped) {
+        const cs = getComputedStyle(el);
+        clipped = cs.overflowX === "hidden" && el.scrollWidth > el.clientWidth + 2;
+      }
+      if (clipped) out.push(el);
+    }
+    return out;
+  }
+
+  /** Se llama con la pantalla ancha: lo que ya está recortado a propósito (carruseles…) no cuenta como error del zoom. */
+  function reflowBaseline() {
+    window.__rampaWide = new WeakSet(clippedByAncestor());
+  }
+
+  /** Elementos que obligan a desplazarse en horizontal o que quedan cortados en una pantalla de 320 px. */
+  function reflowCheck(limit) {
+    const vw = document.documentElement.clientWidth;
+    const overflowPx = Math.max(0, docSize().width - vw);
+    const found = [];
+    if (overflowPx > 2) {
+      for (const el of document.body.querySelectorAll("*")) {
+        if (found.length >= 400) break;
+        if (["script", "style", "br", "wbr"].includes(el.localName)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) continue;
+        if (r.right <= vw + 1 && r.left >= -1) continue;
+        if (r.right <= 0) continue; // escondido a propósito a la izquierda (enlaces «saltar al contenido», etc.)
+        const cs = getComputedStyle(el);
+        if (cs.visibility === "hidden" || cs.display === "none") continue;
+        if (isFixedOrInside(el)) continue;
+        // Contenido dentro de una zona con su propio scroll (tablas, carruseles): está permitido.
+        let contained = false;
+        for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX !== "visible" && a.getBoundingClientRect().right <= vw + 1) {
+            contained = true;
+            break;
+          }
+        }
+        if (!contained) found.push(el);
+      }
+    }
+    const set = new Set(found);
+    const roots = found.filter((el) => {
+      for (let a = el.parentElement; a; a = a.parentElement) if (set.has(a)) return false;
+      return true;
+    });
+    const wide = window.__rampaWide || new WeakSet();
+    const clipped = clippedByAncestor().filter((el) => !wide.has(el) && !set.has(el));
+    const describeEl = (el, kind) => {
+      let html = el.outerHTML.replace(/\s+/g, " ");
+      if (html.length > 240) html = html.slice(0, 239) + "…";
+      return { selector: uniqueSelector(el), html, box: pageBox(el), kind, rules: reflowRules(el, vw) };
+    };
+    const offenders = [...roots.map((el) => describeEl(el, "scroll")), ...clipped.slice(0, 40).map((el) => describeEl(el, "clipped"))].slice(0, limit);
+    return { vw, overflowPx: overflowPx > 2 ? overflowPx : 0, clipped: clipped.length, offenders };
+  }
+
+  /** CSS que hace que un elemento (y los contenedores que lo aprietan) quepa en una pantalla angosta. */
+  function reflowRules(el, vw) {
+    const rules = [];
+    const cs = getComputedStyle(el);
+    const decl = ["max-width:100% !important", "min-width:0 !important", "box-sizing:border-box !important", "overflow-wrap:anywhere !important"];
+    if (parseFloat(cs.width) > vw * 0.8) decl.push("width:auto !important");
+    if (cs.whiteSpace === "nowrap" || cs.whiteSpace === "pre") decl.push("white-space:normal !important");
+    if (cs.display.includes("flex") && cs.flexWrap === "nowrap") decl.push("flex-wrap:wrap !important");
+    if (cs.display.includes("grid")) decl.push("grid-template-columns:minmax(0,1fr) !important");
+    if (cs.position === "absolute") decl.push("position:static !important");
+    if (["img", "video", "svg", "canvas"].includes(el.localName)) decl.push("height:auto !important");
+    rules.push(fixSelector(el) + "{" + decl.join(";") + "}");
+    for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const ps = getComputedStyle(a);
+      const d = [];
+      if (ps.display.includes("flex") && ps.flexDirection.startsWith("row") && ps.flexWrap === "nowrap") d.push("flex-wrap:wrap !important", "row-gap:12px !important");
+      if (ps.display.includes("grid") && ps.gridTemplateColumns.trim().split(/\s+/).length > 1) d.push("grid-template-columns:minmax(0,1fr) !important");
+      if (ps.position === "absolute") d.push("position:static !important");
+      if (parseFloat(ps.width) > vw + 1) d.push("width:auto !important", "max-width:100% !important");
+      if (d.length) rules.push(fixSelector(a) + "{" + d.join(";") + "}");
+    }
+    return rules;
+  }
+
+  function setProbeCss(css) {
+    let style = document.querySelector('style[data-rampa="probe"]');
+    if (!style) {
+      style = document.createElement("style");
+      style.setAttribute("data-rampa", "probe");
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = css;
+  }
+
+  function removeProbes() {
+    document.querySelectorAll('style[data-rampa="probe"], style[data-rampa="spacing"]').forEach((s) => s.remove());
+  }
+
+  // ---------- Espaciado de texto (WCAG 1.4.12) ----------
+
+  const SPACING_CSS = "*{line-height:1.5 !important;letter-spacing:0.12em !important;word-spacing:0.16em !important}p{margin-bottom:2em !important}";
+
+  function ownText(el) {
+    return Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim().length > 1);
+  }
+
+  function clipsContent(el) {
+    const cs = getComputedStyle(el);
+    const cx = cs.overflowX !== "visible";
+    const cy = cs.overflowY !== "visible";
+    if (!cx && !cy) return false;
+    return (cx && el.scrollWidth > el.clientWidth + 1) || (cy && el.scrollHeight > el.clientHeight + 1);
+  }
+
+  /** Textos recortados por su propia caja o por la de su contenedor. */
+  function clippedTexts(limit) {
+    const out = [];
+    const seen = new Set();
+    for (const el of document.body ? document.body.querySelectorAll("*") : []) {
+      if (out.length >= limit) break;
+      if (!ownText(el) || !isVisible(el)) continue;
+      let clipper = null;
+      if (clipsContent(el)) clipper = el;
+      else if (el.parentElement && el.parentElement !== document.body && clipsContent(el.parentElement)) clipper = el.parentElement;
+      if (!clipper || seen.has(clipper)) continue;
+      seen.add(clipper);
+      out.push({ selector: uniqueSelector(clipper), fix: fixSelector(clipper), text: text(clipper, 80), box: pageBox(clipper), height: Math.round(clipper.getBoundingClientRect().height) });
+    }
+    return out;
+  }
+
+  /** Aplica el espaciado que usan muchas personas con dislexia y devuelve lo que se corta (y antes no). */
+  function textSpacingCheck(limit) {
+    const before = new Set(clippedTexts(300).map((c) => c.selector));
+    let style = document.querySelector('style[data-rampa="spacing"]');
+    if (!style) {
+      style = document.createElement("style");
+      style.setAttribute("data-rampa", "spacing");
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = SPACING_CSS;
+    return clippedTexts(limit * 4).filter((c) => !before.has(c.selector)).slice(0, limit);
+  }
+
+  // ---------- Lectura fácil: bloques de texto para medir su dificultad ----------
+
+  function readableBlocks(limit) {
+    const out = [];
+    const nodes = document.body ? document.body.querySelectorAll("p, li, dd, blockquote, td, figcaption") : [];
+    for (const el of nodes) {
+      if (out.length >= limit) break;
+      if (el.closest("nav, [role=navigation], [aria-hidden=true], script, style, noscript")) continue;
+      if (el.querySelector("p, li, blockquote")) continue;
+      if (!isVisible(el)) continue;
+      const t = (el.innerText || "").replace(/\s+/g, " ").trim();
+      if (t.split(" ").length < 6) continue;
+      out.push({ selector: uniqueSelector(el), text: t.slice(0, 2400), markup: el.children.length > 0, box: pageBox(el) });
+    }
+    return out;
+  }
+
+  // ---------- Tamaño de los objetivos táctiles (WCAG 2.5.8 y 2.5.5), para personas con temblor ----------
+
+  const TARGETS = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=radio], [role=tab], [role=menuitem], [role=switch], [onclick], [tabindex]:not([tabindex='-1'])";
+  const TEXT_BLOCKS = new Set(["p", "li", "td", "dd", "dt", "label", "figcaption", "span", "em", "strong", "small", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]);
+
+  function rectDistance(px, py, b) {
+    const dx = Math.max(b.x - px, 0, px - (b.x + b.width));
+    const dy = Math.max(b.y - py, 0, py - (b.y + b.height));
+    return Math.hypot(dx, dy);
+  }
+
+  function touchTargets(limit) {
+    const items = [];
+    for (const el of document.body ? document.body.querySelectorAll(TARGETS) : []) {
+      if (items.length >= limit) break;
+      if (el.parentElement && el.parentElement.closest(TARGETS)) continue;
+      if (!isVisible(el) || isFixedOrInside(el)) continue;
+      const box = pageBox(el);
+      if (!box) continue;
+      const cs = getComputedStyle(el);
+      const parent = el.parentElement;
+      const inline = cs.display === "inline" && parent && TEXT_BLOCKS.has(parent.localName) && ownText(parent);
+      items.push({ selector: uniqueSelector(el), name: (accName(el) || el.localName).slice(0, 60), box, size: Math.min(box.width, box.height), inline });
+    }
+    const centers = items.map((t) => ({ x: t.box.x + t.box.width / 2, y: t.box.y + t.box.height / 2 }));
+    return items.map((t, i) => {
+      let status;
+      if (t.inline) status = "inline";
+      else if (t.size >= 44) status = "ok";
+      else if (t.size >= 24) status = "small";
+      else {
+        // Excepción de espaciado: un círculo de 24 px centrado en el objetivo no debe tocar a otro objetivo.
+        let crowded = false;
+        for (let j = 0; j < items.length && !crowded; j++) {
+          if (j === i || items[j].inline) continue;
+          const other = items[j];
+          if (other.size < 24) crowded = Math.hypot(centers[i].x - centers[j].x, centers[i].y - centers[j].y) < 24;
+          else crowded = rectDistance(centers[i].x, centers[i].y, other.box) < 12;
+        }
+        status = crowded ? "fail" : "small";
+      }
+      return { selector: t.selector, name: t.name, box: t.box, size: t.size, status };
+    });
+  }
+
+  window.__rampa = { v: 6, uniqueSelector, pageBox, viewportBox, accName, role, active, stylesOf, indicatorVisible, unreachableClickables, boxOf, boxesOf, describe, docSize, applyPatches, warmUp, guessLang, reflowBaseline, reflowCheck, setProbeCss, removeProbes, textSpacingCheck, readableBlocks, touchTargets };
 })();
 `;

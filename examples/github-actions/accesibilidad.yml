@@ -1,0 +1,33 @@
+# Copia este archivo a .github/workflows/accesibilidad.yml en el repositorio de tu sitio.
+#
+# - En cada pull request: audita el sitio publicado, comenta el informe y falla si el puntaje baja de 80.
+# - En cada push a main: además abre un pull request con las correcciones aplicadas al código.
+#
+# Para el pull request de correcciones activa en tu repositorio:
+#   Settings → Actions → General → «Allow GitHub Actions to create and approve pull requests».
+name: Accesibilidad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rampa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Pedros178/rampa@main
+        with:
+          target: https://tu-sitio.com
+          lang: es
+          min-score: 80
+          fix: ${{ github.event_name == 'push' }}
+          # Opcional: el agente de IA y las ediciones de Claude para lo que Rampa no corrige solo.
+          # ai: true
+          # anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}

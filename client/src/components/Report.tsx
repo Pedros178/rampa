@@ -1,17 +1,20 @@
-import { ArrowRight, Bot, Check, CircleCheck, CircleX, Download, ExternalLink, Info, Link2, Printer, RotateCcw } from "lucide-react";
+import { ArrowRight, Award, Bot, Check, CircleCheck, CircleX, Download, ExternalLink, Info, Link2, Printer, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { IMPACTS, PERSONAS, type AuditReport, type Persona } from "../../../shared/types";
 import { impactLabel, personaLabel, useI18n } from "../lib/i18n";
 import { Link } from "../lib/router";
 import { fmtNumber, impactColor, personaIcon } from "../lib/visual";
+import { AdaptPanel } from "./AdaptPanel";
 import { BeforeAfter } from "./BeforeAfter";
+import { FixInCode } from "./FixInCode";
 import { IssueCard } from "./IssueCard";
 import { KeyboardMap } from "./KeyboardMap";
 import { ScoreRing } from "./ScoreRing";
 import { ScreenReaderPlayer } from "./ScreenReaderPlayer";
+import { Vivelo } from "./Vivelo";
 import { VisionSimulator } from "./VisionSimulator";
 
-type SectionId = "journey" | "issues" | "listen" | "keyboard" | "vision" | "compare" | "tech";
+type SectionId = "vivelo" | "journey" | "issues" | "listen" | "keyboard" | "vision" | "adapt" | "compare" | "code" | "tech";
 
 function Section({ id, title, sub, children }: { id: SectionId; title: string; sub?: string; children: React.ReactNode }) {
   return (
@@ -29,10 +32,22 @@ export function Report({ report }: { report: AuditReport }) {
   const { t, lang, fmt } = useI18n();
   const [filter, setFilter] = useState<Persona | "all">("all");
   const [copied, setCopied] = useState(false);
+  const [badgeCopied, setBadgeCopied] = useState(false);
 
   const personasPresent = useMemo(() => PERSONAS.filter((p) => report.issues.some((i) => i.personas.includes(p))), [report.issues]);
   const issues = filter === "all" ? report.issues : report.issues.filter((i) => i.personas.includes(filter));
-  const sections: SectionId[] = [...(report.journey ? (["journey"] as const) : []), "issues", "listen", "keyboard", "vision", "compare", "tech"];
+  const sections: SectionId[] = [
+    ...(report.experience ? (["vivelo"] as const) : []),
+    ...(report.journey ? (["journey"] as const) : []),
+    "issues",
+    "listen",
+    "keyboard",
+    "vision",
+    ...(report.adapt ? (["adapt"] as const) : []),
+    "compare",
+    ...(report.issues.length ? (["code"] as const) : []),
+    "tech",
+  ];
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "short" }).format(new Date(report.createdAt));
   const resolved = report.issues.filter((i) => i.resolvedAfter === true).length;
 
@@ -88,6 +103,22 @@ export function Report({ report }: { report: AuditReport }) {
               >
                 {copied ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
                 <span aria-live="polite">{copied ? t.copied : t.copyLink}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const origin = window.location.origin;
+                  const alt = `${lang === "es" ? "Accesibilidad" : "Accessibility"}: ${report.scoreBefore.value}/100`;
+                  const md = `[![${alt}](${origin}/api/reports/${report.id}/badge.svg)](${origin}/a/${report.id})`;
+                  void navigator.clipboard?.writeText(md).then(() => {
+                    setBadgeCopied(true);
+                    setTimeout(() => setBadgeCopied(false), 1800);
+                  });
+                }}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm hover:bg-white/10"
+              >
+                {badgeCopied ? <Check size={16} aria-hidden="true" /> : <Award size={16} aria-hidden="true" />}
+                <span aria-live="polite">{badgeCopied ? t.copied : t.copyBadge}</span>
               </button>
               <a
                 href={`/api/reports/${report.id}`}
@@ -146,6 +177,12 @@ export function Report({ report }: { report: AuditReport }) {
       </nav>
 
       <div className="mt-12 space-y-20">
+        {report.experience && (
+          <Section id="vivelo" title={t.viveloTitle} sub={t.viveloSub}>
+            <Vivelo experience={report.experience} lang={report.lang} />
+          </Section>
+        )}
+
         {report.journey && (
           <Section id="journey" title={t.journeyTitle}>
             <div className="card p-6">
@@ -233,9 +270,21 @@ export function Report({ report }: { report: AuditReport }) {
           <VisionSimulator shots={report.vision} />
         </Section>
 
+        {report.adapt && (
+          <Section id="adapt" title={t.adaptTitle} sub={t.adaptSub}>
+            <AdaptPanel adapt={report.adapt} pageImage={report.page.before} />
+          </Section>
+        )}
+
         <Section id="compare" title={t.compareTitle} sub={t.compareSub}>
           <BeforeAfter before={report.page.before} after={report.page.after} />
         </Section>
+
+        {report.issues.length > 0 && (
+          <Section id="code" title={t.codeTitle} sub={t.codeSub}>
+            <FixInCode report={report} />
+          </Section>
+        )}
 
         <Section id="tech" title={t.techTitle}>
           <div className="card space-y-4 p-6 text-sm text-mist-300">

@@ -3,6 +3,17 @@ import type { Impact, Issue, Score } from "../../../shared/types.js";
 const WEIGHT: Record<Impact, number> = { critical: 14, serious: 8, moderate: 3.5, minor: 1 };
 const BEST_PRACTICE_FACTOR = 0.5;
 
+/** Criterios de nivel AAA: deseables, pero no obligatorios; cuentan la mitad, como las buenas prácticas. */
+const AAA = new Set([
+  "1.2.6", "1.2.7", "1.2.8", "1.2.9", "1.3.6", "1.4.6", "1.4.7", "1.4.8", "1.4.9", "2.1.3", "2.2.3", "2.2.4", "2.2.5", "2.2.6",
+  "2.3.2", "2.3.3", "2.4.8", "2.4.9", "2.4.10", "2.4.12", "2.4.13", "2.5.5", "2.5.6", "3.1.3", "3.1.4", "3.1.5", "3.1.6",
+  "3.2.5", "3.3.5", "3.3.6", "3.3.9",
+]);
+
+export function isOptional(wcag: string[]): boolean {
+  return wcag.length === 0 || wcag.every((c) => AAA.has(c));
+}
+
 /**
  * Puntaje 0–100 calculado SOLO con pruebas automáticas reproducibles (nunca con la opinión de la IA):
  * cada tipo de problema resta según su gravedad, un poco más si afecta a muchos elementos,
@@ -14,7 +25,7 @@ export function computeScore(issues: Pick<Issue, "impact" | "count" | "wcag">[])
   for (const issue of issues) {
     counts[issue.impact]++;
     const spread = Math.min(2, 1 + 0.12 * Math.max(0, issue.count - 1));
-    const factor = issue.wcag.length === 0 ? BEST_PRACTICE_FACTOR : 1;
+    const factor = isOptional(issue.wcag) ? BEST_PRACTICE_FACTOR : 1;
     penalty += WEIGHT[issue.impact] * spread * factor;
   }
   const value = Math.round(100 * Math.exp(-penalty / 75));

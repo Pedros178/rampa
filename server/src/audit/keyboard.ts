@@ -24,15 +24,38 @@ interface StepProbe {
 
 const SKIP_LINK = /(saltar|ir al contenido|ir a contenido|skip|jump to)/i;
 
+/** Lo que se veía en pantalla en cada parada del teclado (para «Vívelo»). */
+export interface KeyFrame {
+  /** 0 = la página al llegar, antes del primer Tab. */
+  index: number;
+  image: string;
+  /** Elemento con foco, en coordenadas de la pantalla. */
+  vbox: Box | null;
+}
+
+export type KeyboardRun = KeyboardResult & { frames: KeyFrame[] };
+
 /**
  * Recorre la página con la tecla Tab, como una persona que no usa mouse.
  * Para saber si el foco es visible compara los estilos de cada elemento con foco y sin foco
  * (los estilos "sin foco" se leen justo después de pasar al siguiente elemento).
  */
-export async function runKeyboard(session: AuditSession, opts: { maxSteps?: number; live?: boolean } = {}): Promise<KeyboardResult> {
+export async function runKeyboard(
+  session: AuditSession,
+  opts: { maxSteps?: number; live?: boolean; frames?: { prefix: string; max: number } } = {},
+): Promise<KeyboardRun> {
   const maxSteps = opts.maxSteps ?? 70;
   const live = opts.live ?? true;
   const { page } = session;
+  const frames: KeyFrame[] = [];
+  const grab = async (index: number, vbox: Box | null) => {
+    if (!opts.frames || frames.length > opts.frames.max) return;
+    try {
+      frames.push({ index, vbox, image: await session.screenshotFrame(`${opts.frames.prefix}-${index}.jpg`) });
+    } catch {
+      // una captura fallida no detiene el recorrido
+    }
+  };
 
   await page.evaluate(`(() => {
     const ae = document.activeElement; if (ae && ae.blur) ae.blur();
@@ -40,6 +63,7 @@ export async function runKeyboard(session: AuditSession, opts: { maxSteps?: numb
     if (document.body) { document.body.setAttribute("tabindex", "-1"); document.body.focus({ preventScroll: true }); document.body.removeAttribute("tabindex"); }
   })()`);
 
+  await grab(0, null);
   const steps: FocusStep[] = [];
   const focusedStyles: Styles[] = [];
   const visits = new Map<string, number>();
@@ -108,6 +132,7 @@ export async function runKeyboard(session: AuditSession, opts: { maxSteps?: numb
       visibleIndicator: true,
     });
     focusedStyles.push(a.styles ?? {});
+    await grab(steps.length, a.vbox ?? null);
   }
 
   // El último elemento: comparamos quitándole el foco.
@@ -142,5 +167,5 @@ export async function runKeyboard(session: AuditSession, opts: { maxSteps?: numb
     if (unreachable.length) session.log("keyboardUnreachable", { n: unreachable.length }, "found");
   }
 
-  return { steps, reachedEnd, trapped, trapSelector, skipLink, unreachable, missingIndicator };
+  return { steps, reachedEnd, trapped, trapSelector, skipLink, unreachable, missingIndicator, frames };
 }

@@ -1,17 +1,29 @@
 import { Bot, Check, CircleCheck, CircleX, Copy, Wrench } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Issue } from "../../../shared/types";
 import { impactLabel, personaLabel, useI18n } from "../lib/i18n";
 import { impactColor, personaIcon } from "../lib/visual";
 
-function CodeBlock({ label, code, tone }: { label: string; code: string; tone: "bad" | "good" }) {
+export function CodeBlock({ label, code, tone }: { label: string; code: string; tone: "bad" | "good" | "plain" }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  // Si el código no cabe y se desplaza, el bloque debe poder enfocarse para moverlo con el teclado (WCAG 2.1.1).
+  const preRef = useRef<HTMLPreElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  useEffect(() => {
+    const el = preRef.current;
+    if (!el) return;
+    const check = () => setScrollable(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [code]);
   return (
     <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-white/10 bg-ink-950/70">
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-        <span className={`flex items-center gap-1.5 text-xs font-semibold ${tone === "bad" ? "text-critical" : "text-ok"}`}>
-          {tone === "bad" ? <CircleX size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
+        <span className={`flex items-center gap-1.5 text-xs font-semibold ${tone === "bad" ? "text-critical" : tone === "good" ? "text-ok" : "text-mist-200"}`}>
+          {tone === "bad" ? <CircleX size={14} aria-hidden="true" /> : tone === "good" ? <CircleCheck size={14} aria-hidden="true" /> : null}
           {label}
         </span>
         <button
@@ -32,7 +44,11 @@ function CodeBlock({ label, code, tone }: { label: string; code: string; tone: "
           </span>
         </button>
       </div>
-      <pre className="code max-h-72 overflow-auto p-3 text-mist-200">
+      <pre
+        ref={preRef}
+        className="code max-h-72 overflow-auto p-3 text-mist-200"
+        {...(scrollable ? { tabIndex: 0, role: "region", "aria-label": label } : {})}
+      >
         <code>{code}</code>
       </pre>
     </div>
@@ -143,7 +159,7 @@ export function IssueCard({ issue, index }: { issue: Issue; index: number }) {
   );
 }
 
-function CropHighlight({ crop, color }: { crop: NonNullable<Issue["crop"]>; color: string }) {
+export function CropHighlight({ crop, color }: { crop: NonNullable<Issue["crop"]>; color: string }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   return (
     <>

@@ -1,9 +1,9 @@
-import { ArrowRight, Bot, Ear, Eye, Keyboard, ListChecks, LoaderCircle, Route, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowRight, Bot, Ear, Eye, GitPullRequest, Keyboard, ListChecks, LoaderCircle, Route, ShieldCheck, Sparkles, Trophy, Users, WandSparkles } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { PublicConfig } from "../../../shared/types";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { navigate } from "../lib/router";
+import { Link, navigate } from "../lib/router";
 
 export function Home() {
   const { t, lang, fmt } = useI18n();
@@ -159,6 +159,32 @@ export function Home() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-7xl px-5 sm:px-8" aria-labelledby="beyond-title">
+        <h2 id="beyond-title" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          {t.beyondTitle}
+        </h2>
+        <ul className="mt-8 grid gap-4 md:grid-cols-3">
+          <li className="card p-6">
+            <Users size={22} className="text-violet-300" aria-hidden="true" />
+            <h3 className="mt-3 font-display text-lg font-semibold">{t.beyondLiveTitle}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-mist-300">{t.beyondLiveBody}</p>
+          </li>
+          <li className="card p-6">
+            <GitPullRequest size={22} className="text-violet-300" aria-hidden="true" />
+            <h3 className="mt-3 font-display text-lg font-semibold">{t.beyondFixTitle}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-mist-300">{t.beyondFixBody}</p>
+          </li>
+          <li className="card flex flex-col p-6">
+            <Trophy size={22} className="text-violet-300" aria-hidden="true" />
+            <h3 className="mt-3 font-display text-lg font-semibold">{t.beyondIndexTitle}</h3>
+            <p className="mt-2 flex-1 text-sm leading-relaxed text-mist-300">{t.beyondIndexBody}</p>
+            <Link href="/indice" className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg text-sm font-semibold text-lime-300 hover:text-lime-200">
+              {t.beyondIndexCta} <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </li>
+        </ul>
       </section>
     </>
   );

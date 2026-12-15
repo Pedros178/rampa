@@ -18,6 +18,17 @@ const es = {
   srDone: "{n} frases leídas; {problems} serían confusas para una persona ciega.",
   visionStart: "Simulando baja visión y daltonismo…",
   visionDone: "Simulaciones listas.",
+  adaptStart: "Probando zoom al 400 %, espaciado de texto, lectura y tamaño de los botones…",
+  reflowFound: "Con zoom al 400 % la página se sale {px} px por la derecha y {n} textos quedan cortados.",
+  reflowFixed: "Rampa probó y encontró CSS que reacomoda la página.",
+  reflowOk: "Con zoom al 400 % la página se reacomoda bien.",
+  spacingFound: "{n} textos se cortan si se aumenta el espaciado.",
+  readingDone: "Lectura: {score}/100 ({level}).",
+  readingSkip: "No hay suficiente texto en español o inglés para medir la lectura.",
+  touchDone: "{fail} botones o enlaces son demasiado pequeños para dedos con temblor; {small} son justos.",
+  plainStart: "Reescribiendo en lectura fácil los párrafos más difíciles…",
+  plainDone: "{n} párrafos reescritos en lectura fácil.",
+  plainFailed: "No se pudo reescribir en lectura fácil ({reason}).",
   agentStart: "El agente de IA toma el control del navegador…",
   agentSkip: "Modo reglas: sin agente de IA.",
   agentDone: "El agente terminó: {n} problemas explicados.",
@@ -48,6 +59,17 @@ const en: typeof es = {
   srDone: "{n} phrases read; {problems} would confuse a blind person.",
   visionStart: "Simulating low vision and color blindness…",
   visionDone: "Simulations ready.",
+  adaptStart: "Testing 400% zoom, text spacing, reading level and button size…",
+  reflowFound: "At 400% zoom the page spills {px} px off the right edge and {n} pieces of text get cut off.",
+  reflowFixed: "Rampa tested and found CSS that reflows the page.",
+  reflowOk: "At 400% zoom the page reflows fine.",
+  spacingFound: "{n} pieces of text get cut off when spacing is increased.",
+  readingDone: "Reading: {score}/100 ({level}).",
+  readingSkip: "Not enough Spanish or English text to measure reading level.",
+  touchDone: "{fail} buttons or links are too small for shaky fingers; {small} are borderline.",
+  plainStart: "Rewriting the hardest paragraphs in plain language…",
+  plainDone: "{n} paragraphs rewritten in plain language.",
+  plainFailed: "Couldn't rewrite in plain language ({reason}).",
   agentStart: "The AI agent takes control of the browser…",
   agentSkip: "Rules mode: no AI agent.",
   agentDone: "The agent finished: {n} issues explained.",
@@ -68,3 +90,12 @@ export function t(lang: Lang, key: MessageKey, params: Record<string, string | n
 }
 
 export { roleName } from "../../../shared/roles.js";
+
+const LEVELS = {
+  es: { very_hard: "muy difícil", hard: "algo difícil", normal: "normal", easy: "bastante fácil", very_easy: "muy fácil" },
+  en: { very_hard: "very difficult", hard: "difficult", normal: "standard", easy: "fairly easy", very_easy: "easy" },
+} as const;
+
+export function levelName(lang: Lang, level: keyof (typeof LEVELS)["es"]): string {
+  return LEVELS[lang][level];
+}

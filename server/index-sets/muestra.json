@@ -1,0 +1,17 @@
+{
+  "id": "muestra",
+  "lang": "es",
+  "title": {
+    "es": "Muestra: una tienda en tres versiones",
+    "en": "Sample: one store in three versions"
+  },
+  "description": {
+    "es": "La tienda de demostración de Rampa tal cual, después de «rampa fix» (solo arreglos automáticos) y corregida por completo. Se audita sola al arrancar el servidor, sin salir a internet.",
+    "en": "Rampa's demo store as is, after “rampa fix” (automatic fixes only) and fully fixed. It's audited automatically when the server starts, without going to the internet."
+  },
+  "sites": [
+    { "name": "Aurora · original", "url": "demo" },
+    { "name": "Aurora · después de rampa fix", "url": "demo:/a-medias/" },
+    { "name": "Aurora · mejorada", "url": "demo:/mejorada/" }
+  ]
+}
