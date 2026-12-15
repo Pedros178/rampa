@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  SITIO DE DEMOSTRACIÓN DE RAMPA
+  Tienda ficticia con errores de accesibilidad puestos A PROPÓSITO (muy comunes en sitios reales):
+  sin idioma ni título, imágenes sin descripción, botones de solo ícono, «botones» hechos con <div>,
+  foco invisible, poco contraste, campos sin etiqueta, títulos que saltan de nivel, zoom bloqueado...
+  No copies este código: es el «antes».
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <a href="#envios" tabindex="3">Envío gratis desde $900 · ver condiciones</a>
+    </div>
+
+    <div class="header">
+      <div class="logo">aurora<span>.</span></div>
+      <div class="nav">
+        <a href="#coleccion">Colección</a>
+        <a href="#taller">El taller</a>
+        <a href="#novedades">Novedades</a>
+        <a href="#contacto">Contacto</a>
+      </div>
+      <div class="actions">
+        <button class="icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <button class="icon cart">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg>
+          <span class="badge" id="count">0</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <img src="img/hero.svg" class="hero-img" />
+      <div class="hero-text">
+        <h1>Cerámica hecha a mano, pieza por pieza</h1>
+        <p class="lead">Tazas, teteras y cuencos esmaltados en nuestro taller familiar. Cada pieza es única y está pensada para durar toda la vida.</p>
+        <div class="btn" onclick="document.getElementById('novedades').scrollIntoView({ behavior: 'smooth' })">Ver la colección</div>
+      </div>
+    </div>
+
+    <div class="section" id="novedades">
+      <h4 class="section-title">Novedades de temporada</h4>
+      <div class="grid">
+        <div class="card">
+          <img src="img/taza.svg" alt="IMG_2034.jpg" />
+          <div class="card-body">
+            <h5>Taza Bruma</h5>
+            <p class="muted">Gres esmaltado en verde mar · 350 ml</p>
+            <p class="price">$420</p>
+            <div class="add" onclick="addToCart('Taza Bruma')">Añadir al carrito</div>
+            <a href="#taza" class="more">Leer más</a>
+          </div>
+        </div>
+        <div class="card">
+          <img src="img/tetera.svg" />
+          <div class="card-body">
+            <h5>Tetera Ocaso</h5>
+            <p class="muted">Barro rojo pulido · 1.2 L</p>
+            <p class="price">$1,350</p>
+            <div class="add" onclick="addToCart('Tetera Ocaso')">Añadir al carrito</div>
+            <a href="#tetera" class="more">Leer más</a>
+          </div>
+        </div>
+        <div class="card">
+          <img src="img/cuenco.svg" alt="imagen" />
+          <div class="card-body">
+            <h5>Cuenco Marea</h5>
+            <p class="muted">Porcelana con pincelada azul cobalto</p>
+            <p class="price">$560</p>
+            <div class="add" onclick="addToCart('Cuenco Marea')">Añadir al carrito</div>
+            <a href="#cuenco" class="more">Leer más</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section taller" id="taller">
+      <h4 class="section-title">Del barro a tu mesa</h4>
+      <p class="muted wide">Trabajamos en pequeños lotes con esmaltes libres de plomo. Para conocer cómo cuidar tus piezas, <a href="#cuidados">click aquí</a>.</p>
+    </div>
+
+    <div class="newsletter" id="contacto">
+      <h4 class="section-title">Recibe las piezas nuevas antes que nadie</h4>
+      <div class="form">
+        <input type="email" placeholder="Tu correo electrónico" />
+        <button class="subscribe">Suscribirme</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <p>© 2026 Aurora Cerámica (tienda ficticia de demostración) · Envíos a todo el país</p>
+      <p><a href="#envios">Aquí</a> encuentras la política de envíos y devoluciones.</p>
+    </div>
+
+    <div class="cookies">
+      Usamos cookies para mejorar tu experiencia.
+      <span class="accept" onclick="this.parentElement.remove()">Aceptar</span>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      let items = 0;
+      function addToCart(name) {
+        items++;
+        document.getElementById("count").textContent = items;
+        const toast = document.getElementById("toast");
+        toast.textContent = name + " se añadió al carrito";
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 1800);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,52 @@
+/* Estilos del sitio de demostración (con problemas de accesibilidad a propósito). */
+* { box-sizing: border-box; }
+*:focus { outline: none; } /* ← el error más común: el foco del teclado se vuelve invisible */
+body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #3b302a; background: #fbf7f2; }
+a { color: #b5523b; text-decoration: none; }
+
+.topbar { background: #2f5d62; text-align: center; padding: 8px; font: 13px/1.4 system-ui, sans-serif; }
+.topbar a { color: #6f9a9f; }
+
+.header { display: flex; align-items: center; justify-content: space-between; padding: 20px 48px; background: #fbf7f2; }
+.logo { font-size: 30px; font-weight: 700; letter-spacing: -1px; }
+.logo span { color: #b5523b; }
+.nav { display: flex; gap: 32px; font: 15px system-ui, sans-serif; }
+.nav a { color: #3b302a; }
+.actions { display: flex; gap: 10px; }
+.icon { position: relative; border: 0; background: #efe5da; color: #3b302a; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.badge { position: absolute; top: -4px; right: -4px; background: #b5523b; color: #fff; font: 11px system-ui; border-radius: 10px; padding: 2px 6px; }
+
+.hero { position: relative; margin: 0 48px; border-radius: 28px; overflow: hidden; }
+.hero-img { width: 100%; display: block; height: 420px; object-fit: cover; }
+.hero-text { position: absolute; left: 56px; top: 64px; max-width: 470px; }
+.hero h1 { font-size: 46px; line-height: 1.05; margin: 0 0 16px; letter-spacing: -1px; }
+.lead { color: #a8968a; font: 18px/1.5 system-ui, sans-serif; margin: 0 0 28px; }
+.btn { display: inline-block; background: #e9a178; color: #fff; padding: 14px 28px; border-radius: 999px; font: 600 16px system-ui, sans-serif; cursor: pointer; }
+
+.section { padding: 56px 48px 8px; }
+.section-title { font-size: 30px; margin: 0 0 24px; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.card { background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 30px rgba(59, 48, 42, 0.08); }
+.card img { width: 100%; height: 220px; object-fit: cover; display: block; }
+.card-body { padding: 18px 22px 22px; }
+.card h5 { font-size: 22px; margin: 0 0 6px; }
+.muted { color: #b9aca3; font: 15px/1.5 system-ui, sans-serif; margin: 0 0 8px; }
+.wide { max-width: 640px; }
+.price { font: 700 20px system-ui, sans-serif; margin: 6px 0 14px; color: #c9b8ab; }
+.add { display: inline-block; background: #3b302a; color: #fff; padding: 10px 18px; border-radius: 999px; font: 600 14px system-ui, sans-serif; cursor: pointer; margin-right: 12px; }
+.more { font: 14px system-ui, sans-serif; color: #d59a85; }
+
+.taller { padding-bottom: 24px; }
+.newsletter { margin: 40px 48px; padding: 40px; background: #efe5da; border-radius: 24px; }
+.form { display: flex; gap: 12px; }
+.form input { flex: 1; max-width: 420px; padding: 14px 18px; border: 0; border-radius: 999px; font: 16px system-ui, sans-serif; }
+.subscribe { border: 0; background: #f4a261; color: #fff; padding: 14px 26px; border-radius: 999px; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+
+.footer { padding: 32px 48px 120px; font: 14px/1.6 system-ui, sans-serif; color: #c2b8b0; }
+.footer a { color: #d3a08e; }
+
+.cookies { position: fixed; left: 24px; bottom: 24px; background: #fff; padding: 14px 18px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); font: 14px system-ui, sans-serif; color: #9d918a; }
+.accept { margin-left: 12px; color: #e9a178; font-weight: 700; cursor: pointer; }
+
+.toast { position: fixed; right: 24px; bottom: 24px; background: #2f5d62; color: #fff; padding: 12px 18px; border-radius: 12px; font: 14px system-ui, sans-serif; opacity: 0; transition: opacity 0.2s; }
+.toast.show { opacity: 1; }
