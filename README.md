@@ -155,7 +155,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: Pedros178/rampa@main
+      - uses: Pedros178/rampa@v1
         with:
           target: https://tu-sitio.com
           min-score: 80
@@ -166,6 +166,7 @@ jobs:
 - Con **`fix: true`** aplica `rampa fix` al repositorio y **abre un pull request** con las correcciones. Para eso activa en tu repositorio *Settings → Actions → General → «Allow GitHub Actions to create and approve pull requests»*.
 - Entradas: `target`, `min-score`, `lang`, `ai`, `anthropic-api-key`, `allow-private`, `out`, `comment`, `fix`, `source`, `github-token`. Salidas: `score`, `grade`, `score-after`, `issues`, `report`, `pr-url`.
 - Las entradas llegan a los scripts por variables de entorno, nunca interpoladas en el shell.
+- `@v1` recibe las correcciones de la versión 1 sin cambiar tu flujo. Si prefieres fijarla como las demás acciones, usa el SHA completo de una versión publicada (por ejemplo, `Pedros178/rampa@<sha> # v1.0.0`).
 
 En `examples/github-actions/` hay dos flujos listos: uno contra el sitio publicado y otro que construye tu sitio, lo levanta en el runner y lo audita en `localhost` antes de publicarlo.
 
