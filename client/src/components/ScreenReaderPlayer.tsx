@@ -13,7 +13,8 @@ export function ScreenReaderPlayer({ lines, image, lang }: { lines: SpeechLine[]
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
-  const [hasVoice, setHasVoice] = useState(true);
+  // Sin síntesis de voz en el navegador no hay nada que esperar: se sabe desde el primer render.
+  const [hasVoice, setHasVoice] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window);
   const listRef = useRef<HTMLOListElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -24,10 +25,7 @@ export function ScreenReaderPlayer({ lines, image, lang }: { lines: SpeechLine[]
 
   useEffect(() => {
     const synth = window.speechSynthesis;
-    if (!synth) {
-      setHasVoice(false);
-      return;
-    }
+    if (!synth) return;
     const check = () => setHasVoice(pickVoice(lang) !== null || synth.getVoices().length > 0);
     check();
     synth.addEventListener?.("voiceschanged", check);

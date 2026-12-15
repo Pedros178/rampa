@@ -10,7 +10,6 @@ import type {
   ReadingResult,
   ReflowOffender,
   ReflowResult,
-  TextSpacingResult,
   TouchResult,
   TouchStatus,
   TouchTarget,
@@ -48,7 +47,7 @@ export async function runAdapt(session: AuditSession, contentLang: string): Prom
 }
 
 export async function checkTouch(session: AuditSession): Promise<TouchResult> {
-  await session.page.evaluate("window.scrollTo(0, 0)");
+  await session.evaluate("window.scrollTo(0, 0)");
   const targets = await session.run<TouchTarget[]>("window.__rampa.touchTargets(160)");
   const counts: Record<TouchStatus, number> = { fail: 0, small: 0, ok: 0, inline: 0 };
   for (const t of targets) counts[t.status]++;
@@ -104,7 +103,7 @@ export function analyzeReading(blocks: Pick<Block, "selector" | "text" | "markup
 }
 
 export async function checkSpacing(session: AuditSession, cropName: string): Promise<{ clipped: ClippedText[]; crop?: ElementCrop }> {
-  await session.page.evaluate("window.scrollTo(0, 0)");
+  await session.evaluate("window.scrollTo(0, 0)");
   const clipped = await session.run<ClippedText[]>("window.__rampa.textSpacingCheck(12)");
   let crop: ElementCrop | undefined;
   const first = clipped.find((c) => c.box);
@@ -159,14 +158,14 @@ export async function checkReflow(session: AuditSession, shotName: string, findF
   } finally {
     await page.setViewportSize(config.viewport);
     await page.waitForTimeout(200);
-    await page.evaluate("window.scrollTo(0, 0)");
+    await session.evaluate("window.scrollTo(0, 0)");
   }
 }
 
 async function narrowShot(session: AuditSession, name: string): Promise<NarrowShot> {
   try {
     const size = await session.run<{ width: number; height: number }>("window.__rampa.docSize()");
-    await session.page.evaluate("window.scrollTo(0, 0)");
+    await session.evaluate("window.scrollTo(0, 0)");
     const height = Math.min(Math.max(NARROW.height, size.height), NARROW_MAX_HEIGHT);
     const buffer = await session.page.screenshot({
       type: "jpeg",

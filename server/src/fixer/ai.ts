@@ -7,8 +7,6 @@ import { locateElement } from "./locate.js";
 import type { PendingIssue } from "./safe.js";
 import type { Workspace } from "./workspace.js";
 
-type StreamParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
-
 const Edits = z.object({
   edits: z.array(
     z.object({
@@ -62,6 +60,40 @@ export interface AiFixResult {
 }
 
 const MAX_CONTEXT_CHARS = 150_000;
+
+/**
+ * Contenido que una corrección de accesibilidad nunca necesita agregar. La IA lee texto del sitio
+ * auditado (que puede intentar darle órdenes): si una edición introduce algo de esto, se rechaza.
+ * Solo cuenta lo NUEVO: si ya estaba en el fragmento original, no es obra de la edición.
+ */
+const UNSAFE: [string, RegExp][] = [
+  ["script", /<\s*script\b/gi],
+  ["javascript_url", /javascript\s*:/gi],
+  ["embed", /<\s*(?:iframe|object|embed|frame|base|meta)\b/gi],
+  ["srcdoc", /\bsrcdoc\s*=/gi],
+  ["eval", /\b(?:eval|Function|setTimeout|setInterval)\s*\(\s*["'`]/g],
+  ["new_function", /\bnew\s+Function\b/g],
+  ["dynamic_import", /\bimport\s*\(/g],
+  ["network", /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/g],
+  ["storage", /\b(?:document\.cookie|localStorage|sessionStorage|indexedDB)\b/g],
+  ["html_injection", /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/g],
+  ["url", /(?:\bhttps?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/gi],
+];
+
+function occurrences(text: string, re: RegExp): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const m of text.matchAll(re)) found.set(m[0].toLowerCase(), (found.get(m[0].toLowerCase()) ?? 0) + 1);
+  return found;
+}
+
+/** Devuelve el motivo si la edición agrega contenido peligroso que no estaba en el fragmento original. */
+export function unsafeEdit(search: string, replace: string): string | null {
+  for (const [name, re] of UNSAFE) {
+    const before = occurrences(search, re);
+    for (const [token, n] of occurrences(replace, re)) if (n > (before.get(token) ?? 0)) return `unsafe_${name}`;
+  }
+  return null;
+}
 
 /** Elementos afectados por un problema, como HTML del DOM. */
 function elementsOf(report: AuditReport, p: PendingIssue): string[] {
@@ -145,7 +177,7 @@ export async function aiFixes(
     messages: [{ role: "user" as const, content: prompt }],
     ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
   };
-  const message = await client.beta.messages.stream(params as unknown as StreamParams, { signal: options.signal }).finalMessage();
+  const message = await client.beta.messages.stream(params, { signal: options.signal }).finalMessage();
   const u = message.usage;
   Object.assign(usage, {
     inputTokens: u.input_tokens,
@@ -170,6 +202,11 @@ export async function aiFixes(
     }
     if (!known.has(e.issue_id)) {
       rejected.push({ path: e.path, issueId: e.issue_id, reason: "unknown_issue" });
+      continue;
+    }
+    const unsafe = unsafeEdit(e.search, e.replace);
+    if (unsafe) {
+      rejected.push({ path: e.path, issueId: e.issue_id, reason: unsafe });
       continue;
     }
     const r = ws.replaceOnce(e.path, e.search, e.replace, { issueId: e.issue_id, summary: e.explanation.trim(), origin: "ai" });

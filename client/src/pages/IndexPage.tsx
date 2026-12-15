@@ -4,6 +4,7 @@ import type { Grade, IndexEntry, IndexResult, IndexStats, IndexSummary, Lang } f
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { Link } from "../lib/router";
+import { safeHref } from "../lib/safe";
 
 const GRADES: Grade[] = ["A", "B", "C", "D", "F"];
 const BAND: Record<Grade, string> = { A: "90–100", B: "75–89", C: "60–74", D: "40–59", F: "0–39" };
@@ -100,14 +101,14 @@ const TXT = {
 const fmtDate = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
 
 /** Enlace legible para un sitio: los de demostración apuntan a la tienda que sirve el propio Rampa. */
-function siteHref(url: string): string {
+function siteHref(url: string): string | undefined {
   const demo = url.match(/^demo(?::(\/.*))?$/);
   if (demo) return `/demo${demo[1] ?? "/"}`;
-  return url;
+  return safeHref(url);
 }
 
 function siteLabel(url: string): string {
-  if (/^demo/.test(url)) return siteHref(url);
+  if (url.startsWith("demo")) return siteHref(url) ?? url;
   try {
     const u = new URL(url);
     return u.hostname.replace(/^www\./, "") + (u.pathname === "/" ? "" : u.pathname);
@@ -278,10 +279,24 @@ function CommonBarriers({ stats, x }: { stats: IndexStats; x: (typeof TXT)["es"]
   );
 }
 
-function RankingTable({ entries, x }: { entries: IndexEntry[]; x: (typeof TXT)["es"] }) {
-  const ranked = [...entries].sort((a, b) => (b.ok ? (b.score ?? -1) : -2) - (a.ok ? (a.score ?? -1) : -2) || a.name.localeCompare(b.name));
+/** Posición de cada sitio (los empates comparten lugar: 1, 2, 2, 4…). */
+function rankPositions(ranked: IndexEntry[]): number[] {
+  const positions: number[] = [];
   let rank = 0;
   let prevScore: number | undefined;
+  ranked.forEach((e, i) => {
+    if (e.ok && e.score !== prevScore) {
+      rank = i + 1;
+      prevScore = e.score;
+    }
+    positions.push(rank);
+  });
+  return positions;
+}
+
+function RankingTable({ entries, x }: { entries: IndexEntry[]; x: (typeof TXT)["es"] }) {
+  const ranked = [...entries].sort((a, b) => (b.ok ? (b.score ?? -1) : -2) - (a.ok ? (a.score ?? -1) : -2) || a.name.localeCompare(b.name));
+  const positions = rankPositions(ranked);
   return (
     <div role="region" aria-label={x.rankingLabel} tabIndex={0} className="card overflow-x-auto">
       <table className="w-full min-w-[760px] text-left text-sm">
@@ -299,14 +314,10 @@ function RankingTable({ entries, x }: { entries: IndexEntry[]; x: (typeof TXT)["
         </thead>
         <tbody>
           {ranked.map((e, i) => {
-            if (e.ok && e.score !== prevScore) {
-              rank = i + 1;
-              prevScore = e.score;
-            }
             const top = e.barriers?.[0];
             return (
               <tr key={e.url} className="border-b border-white/5 last:border-0">
-                <td className="px-4 py-3 tabular-nums text-mist-300">{e.ok ? rank : "—"}</td>
+                <td className="px-4 py-3 tabular-nums text-mist-300">{e.ok ? positions[i] : "—"}</td>
                 <th scope="row" className="px-4 py-3 font-normal">
                   <span className="block font-semibold text-mist-100">{e.name}</span>
                   <a href={siteHref(e.url)} className="text-xs text-mist-400 underline-offset-2 hover:text-mist-200 hover:underline" target="_blank" rel="noreferrer">

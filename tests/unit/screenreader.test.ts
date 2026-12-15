@@ -10,7 +10,7 @@ function flatten(root: AXNode & { kids?: AXNode[] }): AXNode[] {
   const out: AXNode[] = [];
   const walk = (n: AXNode & { kids?: AXNode[] }) => {
     out.push(n);
-    n.kids?.forEach((k) => walk(k as AXNode & { kids?: AXNode[] }));
+    n.kids?.forEach((k) => walk(k));
   };
   walk(root);
   return out;

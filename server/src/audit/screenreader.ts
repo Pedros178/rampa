@@ -1,5 +1,6 @@
 import type { Box, Lang, ScreenReaderResult, SpeechLine, SpeechProblem } from "../../../shared/types.js";
 import type { AuditSession } from "./session.js";
+import { asText } from "../lib/text.js";
 
 /** Subconjunto del nodo de accesibilidad de Chrome DevTools Protocol que usamos. */
 interface AXValue {
@@ -100,8 +101,8 @@ export function linearize(nodes: AXNode[], lang: Lang): { pending: PendingLine[]
     if (!node) return;
     const children = () => node.childIds?.forEach((c) => walk(c, depth + 1));
     if (node.ignored) return children();
-    const role = String(node.role?.value ?? "");
-    const name = String(node.name?.value ?? "").replace(/\s+/g, " ").trim();
+    const role = asText(node.role?.value);
+    const name = asText(node.name?.value).replace(/\s+/g, " ").trim();
     const nodeId = backend(node);
 
     if (role === "heading") {
@@ -174,12 +175,12 @@ async function boxFor(session: AuditSession, backendNodeId: number | undefined):
 }
 
 export async function runScreenReader(session: AuditSession): Promise<ScreenReaderResult> {
-  await session.page.evaluate("window.scrollTo(0, 0)");
+  await session.evaluate("window.scrollTo(0, 0)");
   await session.cdp.send("DOM.getDocument", { depth: 0 }).catch(() => undefined);
   await session.cdp.send("Accessibility.enable").catch(() => undefined);
   const { nodes } = await session.cdp.send("Accessibility.getFullAXTree", {});
-  const { pending, headings, landmarks, truncated } = linearize(nodes as unknown as AXNode[], session.lang);
-  const scrollY = await session.page.evaluate<number>("window.scrollY");
+  const { pending, headings, landmarks, truncated } = linearize(nodes, session.lang);
+  const scrollY = await session.evaluate<number>("window.scrollY");
   const lines: SpeechLine[] = [];
   for (let i = 0; i < pending.length; i++) {
     const p = pending[i];
@@ -193,5 +194,5 @@ export async function runScreenReader(session: AuditSession): Promise<ScreenRead
 export async function readTranscript(session: AuditSession): Promise<ReturnType<typeof linearize>> {
   await session.cdp.send("Accessibility.enable").catch(() => undefined);
   const { nodes } = await session.cdp.send("Accessibility.getFullAXTree", {});
-  return linearize(nodes as unknown as AXNode[], session.lang);
+  return linearize(nodes, session.lang);
 }

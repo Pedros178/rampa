@@ -125,7 +125,7 @@ export async function captureTarget(session: AuditSession, selector: string, nam
     })()`);
     await session.page.waitForTimeout(120);
     const image = await session.screenshotFrame(name);
-    await session.page.evaluate("window.scrollTo(0, 0)");
+    await session.evaluate("window.scrollTo(0, 0)");
     return { image, box };
   } catch {
     return null;

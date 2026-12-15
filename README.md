@@ -1,5 +1,10 @@
 # Rampa
 
+[![CI](https://github.com/Pedros178/rampa/actions/workflows/ci.yml/badge.svg)](https://github.com/Pedros178/rampa/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Pedros178/rampa/actions/workflows/codeql.yml/badge.svg)](https://github.com/Pedros178/rampa/actions/workflows/codeql.yml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+[![Seguridad](https://img.shields.io/badge/seguridad-modelo%20de%20amenazas-brightgreen.svg)](docs/seguridad.md)
+
 **Un agente de IA que recorre tu sitio web como lo haría una persona con discapacidad, te explica cada barrera en palabras simples, la corrige en tu código fuente y te abre el pull request.**
 
 Pegas una dirección. Rampa abre la página en un navegador real y la recorre **solo con el teclado**, la **escucha como un lector de pantalla**, la **mira con baja visión y daltonismo**, la prueba **con zoom al 400 %, con el espaciado que usan las personas con dislexia, con dedos que tiemblan** y **mide qué tan difícil es leerla**. Luego un agente de Claude toma el control del navegador para intentar completar la tarea principal del sitio. Al final aplica las correcciones, **vuelve a medir** y te muestra el antes y el después… y te lo cuenta en primera persona.
@@ -68,6 +73,15 @@ Con zoom al 400 % Rampa no solo detecta que la página se sale de la pantalla: *
 
 ![Índice público](docs/index.png)
 
+### Compártelo: el puntaje viaja con el enlace
+
+Al pegar el enlace de un informe en WhatsApp, X, LinkedIn o Slack aparece una tarjeta con el puntaje, la calificación y las barreras por gravedad, dibujada por el propio Rampa al terminar cada auditoría. Los informes se comparten por enlace pero no aparecen en buscadores.
+
+### Transparente: metodología y privacidad
+
+- **`/metodologia`** explica qué prueba Rampa, con qué criterio WCAG, cómo calcula el puntaje (la fórmula completa), qué hace la IA y qué no, y lo que las pruebas automáticas no pueden ver.
+- **`/privacidad`** dice qué se guarda, cuánto tiempo y quién lo ve. Sin cookies, sin analítica, sin rastreadores.
+
 > Las capturas son de la tienda de demostración incluida (`/demo/`), una página hecha a propósito con barreras típicas, en **modo reglas**.
 
 ---
@@ -112,8 +126,8 @@ jobs:
   rampa:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: Pedros178/rampa@main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Pedros178/rampa@v1
         with:
           target: https://tu-sitio.com
           min-score: 80
@@ -190,40 +204,46 @@ flowchart LR
 - **El puntaje nunca depende de la IA.** Sale solo de axe y de las pruebas propias, con una curva exponencial por gravedad (`100·e^(−penalización/75)`). Así dos auditorías de la misma página dan el mismo número, y el índice compara sitios con la misma vara.
 - **La IA nunca escribe en tu código sin verificación.** Sus ediciones son de búsqueda y reemplazo exactos; si el texto buscado no aparece una sola vez en un archivo que se le mostró, la edición se descarta.
 - **Funciona sin IA.** Sin credenciales, Rampa entrega el informe completo en *modo reglas*, con explicaciones y correcciones de un catálogo propio en español e inglés. Si el agente falla, el informe cae a ese modo y lo dice.
+- **Mediciones a prueba de trampas:** axe y todas las mediciones de Rampa corren en un *mundo aislado* de Chromium (como Lighthouse): ven el DOM de la página pero no su JavaScript, así que un sitio no puede falsear su puntaje.
+- **Proxy de salida propio por auditoría:** el navegador nunca resuelve DNS; el proxy fija la IP validada y bloquea el resto (ver *Seguridad*).
 - **Transmisión en vivo** con `Page.startScreencast` (CDP) y Server-Sent Events: sin WebSockets ni dependencias extra; al recargar, el historial se reenvía.
 - **Un proceso, un contenedor.** Express sirve la API, la interfaz compilada, el sitio de demostración y el índice; los informes se guardan como JSON e imágenes en disco.
 
 ## Seguridad
 
-Auditar una URL arbitraria con un navegador real es, por diseño, una puerta a ataques SSRF. Rampa la cierra en varias capas:
+Auditar una URL arbitraria con un navegador real es, por diseño, una puerta a ataques. Rampa trata cada página auditada como código hostil y se defiende en capas. El modelo de amenazas completo, con cada defensa, el archivo donde vive y la prueba que la comprueba, está en **[docs/seguridad.md](docs/seguridad.md)**. Para reportar un problema: **[SECURITY.md](SECURITY.md)**.
 
-- **Filtro de red en cada petición del navegador**, no solo en la URL inicial: se resuelve el DNS y se rechaza cualquier dirección privada, loopback, link-local, CGNAT o de metadatos de la nube (incluidas las IPv4 mapeadas en IPv6). Si el DNS falla, se bloquea. (`--allow-private` existe solo para la CLI y la Action, que auditan tu sitio en tu máquina o en tu runner.)
-- **Modo solo lectura:** el navegador solo puede hacer `GET`, `HEAD` y `OPTIONS`. El agente nunca envía un formulario real ni compra nada.
-- **Contexto aislado por auditoría** (sin cookies compartidas, sin service workers, sin descargas); las ventanas emergentes se cierran y los diálogos se descartan.
-- **El contenido de la página es dato, no instrucciones:** el prompt del agente lo dice explícitamente; las herramientas solo navegan dentro del mismo sitio (máximo 3 páginas) y los parches se sanean (sin scripts, sin atributos `on*`, sin `javascript:`).
-- **Límites por visitante** (IP, ventana de 24 h), un **tope global diario de auditorías con IA** y una cola con tamaño máximo: cada auditoría con IA cuesta dinero, y el tope global impide que muchos visitantes distintos disparen la factura.
-- **Índice protegido:** las corridas solo se lanzan con `RAMPA_ADMIN_TOKEN` (comparado en tiempo constante); sin token, el endpoint no existe.
-- **Cabeceras:** CSP estricta para la interfaz, `nosniff`, `frame-ancestors 'none'`; los nombres de archivo de los informes se validan con expresiones regulares (sin rutas arbitrarias).
+- **Red (SSRF y DNS rebinding):** todo el tráfico del navegador pasa por un proxy de salida propio, uno por auditoría, que resuelve el DNS una sola vez, valida la IP y se conecta a esa IP exacta. Se bloquean redes privadas, loopback, link-local, CGNAT, metadatos de la nube y NAT64; solo puertos web; solo `GET`, `HEAD` y `OPTIONS`; tope de bytes por auditoría; WebRTC sin UDP directo y QUIC apagado. (`--allow-private` existe solo para la CLI y la Action, que auditan tu sitio en tu máquina o en tu runner.)
+- **El sitio no puede hacer trampa:** las mediciones corren en un mundo aislado; una prueba con una página que sabotea `JSON.stringify`, `Array.prototype.map` y `getAttribute` obtiene el mismo resultado que la honesta.
+- **El navegador no tiene secretos:** Chromium arranca con un entorno sin claves ni tokens, en un contexto nuevo por auditoría (sin cookies compartidas, service workers ni descargas), con su sandbox cuando el sistema lo permite y siempre con un usuario sin privilegios en Docker.
+- **La IA, con correa corta:** el contenido de la página es dato, no instrucciones; las herramientas solo navegan dentro del mismo sitio; la IA nunca pone el puntaje; en `rampa fix` se rechaza cualquier edición de la IA que agregue scripts, `javascript:`, iframes, `eval`, peticiones de red, acceso a cookies o direcciones externas nuevas, y todo cambio de IA va marcado para revisión humana.
+- **Lo que ven los visitantes:** CSP estricta, enlaces limitados a `http(s)`, metadatos y tarjetas escapados (las tarjetas se dibujan sin JavaScript y sin red), Markdown que neutraliza HTML, enlaces, menciones y referencias.
+- **Abuso y costo:** límites por visitante (IPv4 o bloque `/64` de IPv6) por día y por minuto, tope global diario de auditorías con IA, tope de conexiones en vivo, cola con tamaño máximo, tiempos máximos para cabeceras y peticiones, y apagado ordenado.
+- **Sin fugas:** los errores internos nunca llegan al visitante, los informes usan identificadores aleatorios de ~82 bits y `noindex`, la dirección pública no se toma de la cabecera `Host`, y los informes se borran a los 30 días.
+- **Cadena de suministro:** lockfile, `npm audit` en CI, Dependabot, revisión de dependencias en cada PR, CodeQL y todas las acciones de GitHub fijadas por SHA.
 
 ## Pruebas
 
 ```bash
-npm test
+npm run check
 ```
 
-96 pruebas unitarias en 10 archivos:
+Corre el verificador de tipos, el lint estricto (oxlint con reglas que usan los tipos, accesibilidad en JSX y promesas sin esperar) y las pruebas unitarias. Lo mismo corre en CI en cada cambio, junto con las pruebas de punta a punta, la construcción de la imagen de Docker, `npm audit` y CodeQL.
+
+130 pruebas unitarias en 14 archivos:
 
 - Filtro de red, contraste WCAG, puntaje, linealización del lector de pantalla, fusión de problemas IA + reglas, límites diarios.
 - Legibilidad (sílabas en español con diptongos e hiatos, escalas INFLESZ y Flesch), problemas de adaptación, Vívelo, insignia y resumen en Markdown.
 - **El corrector de código:** localizar elementos en HTML y JSX, analizar CSS, cada corrección segura, y una prueba de ida y vuelta que audita la tienda, corrige el código, la **vuelve a auditar** y comprueba que las barreras corregidas desaparecieron.
 - **La IA con un cliente de Claude simulado** (sin gastar tokens): el bucle del agente ejecuta sus herramientas de verdad en Chromium, rechaza entradas inválidas y el historial solo crece; las ediciones de código solo se aplican si son exactas; la lectura fácil pide salida estructurada y maneja los rechazos.
 - El índice: estadísticas, corridas y validación de los conjuntos incluidos.
+- **Seguridad:** el proxy de salida con un DNS que cambia de respuesta, puertos y métodos bloqueados y el tope de bytes; la integridad de las mediciones frente a una página que hace trampa; las cabeceras, los límites por minuto con rotación de IPv6, el tope de conexiones en vivo, la cabecera `Host` falsa, el JSON mal formado, los mensajes de error públicos, el Markdown y los metadatos con texto malicioso, el entorno sin secretos del navegador, la retención de informes, el apagado ordenado y el filtro de ediciones peligrosas de la IA.
 
 ```bash
 npm run test:e2e
 ```
 
-De punta a punta con el servidor compilado: rechaza direcciones privadas, audita la tienda de demostración por la API y por la interfaz y comprueba que se detectan todas las barreras plantadas (incluidas zoom, espaciado, lectura y tamaño de los botones), que el CSS de zoom se verificó, que en Vívelo la persona queda **bloqueada hoy y lo logra con las correcciones**, la insignia, la protección del índice y el ranking de las tres versiones de la tienda (original < después de `rampa fix` < corregida). Y **pasa axe-core sobre la propia interfaz de Rampa** (WCAG 2.2 AA, sin violaciones) en la página de inicio, un informe y el índice. Esa prueba ya encontró fallas reales en la interfaz durante el desarrollo, la última un bloque de código desplazable que no se podía enfocar con el teclado; todas están corregidas.
+De punta a punta con el servidor compilado: rechaza direcciones privadas, audita la tienda de demostración por la API y por la interfaz y comprueba que se detectan todas las barreras plantadas (incluidas zoom, espaciado, lectura y tamaño de los botones), que el CSS de zoom se verificó, que en Vívelo la persona queda **bloqueada hoy y lo logra con las correcciones**, la insignia, la protección del índice y el ranking de las tres versiones de la tienda (original < después de `rampa fix` < corregida). Y **pasa axe-core sobre la propia interfaz de Rampa** (WCAG 2.2 AA, sin violaciones) en la página de inicio, un informe, el índice, la metodología y la privacidad. También comprueba la tarjeta para compartir y los metadatos del enlace de cada informe. Esa prueba ya encontró fallas reales en la interfaz durante el desarrollo, la última un bloque de código desplazable que no se podía enfocar con el teclado; todas están corregidas.
 
 ## Correrlo en tu máquina
 
@@ -284,8 +304,8 @@ Cada auditoría abre un navegador: calcula unos 400 MB de RAM por auditoría sim
 El repositorio trae `railway.json`, así que Railway sabe construir con el Dockerfile y vigilar `/api/health` sin configurar nada.
 
 1. En [railway.com](https://railway.com), **New Project → Deploy from GitHub repo** y elige este repositorio.
-2. En **Variables**, agrega `ANTHROPIC_API_KEY` con tu clave (sin ella funciona en modo reglas). Para lanzar el índice desde fuera, agrega también `RAMPA_ADMIN_TOKEN` con una cadena larga y aleatoria.
-3. En **Settings → Networking**, pulsa **Generate Domain** para obtener la dirección pública.
+2. En **Variables**, agrega `ANTHROPIC_API_KEY` con tu clave (sin ella funciona en modo reglas). Para lanzar el índice desde fuera, agrega también `RAMPA_ADMIN_TOKEN` con al menos 24 caracteres aleatorios (`openssl rand -base64 32`); uno más corto se ignora.
+3. En **Settings → Networking**, pulsa **Generate Domain** para obtener la dirección pública. Rampa la toma sola de `RAILWAY_PUBLIC_DOMAIN` para los enlaces y las tarjetas al compartir.
 4. Opcional, para conservar los informes y el índice entre despliegues: agrega un **Volume** montado en `/data` y la variable `RAILWAY_RUN_UID=0` (los volúmenes de Railway pertenecen a root y la imagen corre con un usuario sin privilegios).
 
 Cada `git push` a la rama principal vuelve a desplegar. Rampa detecta el proxy de Railway, Render y Fly.io y lee la IP real de cada visitante para los límites.
@@ -309,7 +329,16 @@ También funciona en **Render** o **Fly.io** con el mismo Dockerfile.
 | `RAMPA_LIMIT_AI_PER_DAY` | `3` | Auditorías con IA por visitante cada 24 h. |
 | `RAMPA_LIMIT_RULES_PER_DAY` | `20` | Auditorías sin IA por visitante cada 24 h. |
 | `RAMPA_LIMIT_AI_GLOBAL_PER_DAY` | `40` | Tope de auditorías con IA por día sumando a todos los visitantes. |
-| `RAMPA_ADMIN_TOKEN` | — | Token para lanzar corridas del índice (`POST /api/index/<conjunto>/run`). Sin él, el endpoint no existe. |
+| `RAMPA_REQUESTS_PER_MIN` | `240` | Peticiones a la API por visitante y minuto (`0`: sin límite). |
+| `RAMPA_MAX_STREAMS_PER_CLIENT` | `8` | Conexiones en vivo abiertas a la vez por visitante. |
+| `RAMPA_MAX_STREAMS` | `400` | Conexiones en vivo abiertas a la vez en total. |
+| `RAMPA_MAX_AUDIT_MB` | `300` | Megabytes máximos que puede descargar el navegador en una auditoría. |
+| `RAMPA_RETENTION_DAYS` | `30` | Días que se guardan los informes (`0`: para siempre). Los del índice no se borran. |
+| `RAMPA_MAX_REPORTS` | `5000` | Informes guardados como máximo; al pasarse, se borran los más viejos. |
+| `RAMPA_PUBLIC_URL` | automático | Dirección pública (por ejemplo, `https://rampa.mx`) para enlaces y tarjetas. En Railway se toma de `RAILWAY_PUBLIC_DOMAIN`. |
+| `RAMPA_SHUTDOWN_GRACE_S` | `20` | Segundos que se espera a las auditorías en curso al apagar. |
+| `RAMPA_CHROMIUM_SANDBOX` | `auto` | Sandbox de Chromium: `auto` (si el sistema lo permite), `1` (obligatorio) o `0`. |
+| `RAMPA_ADMIN_TOKEN` | — | Token para lanzar corridas del índice (`POST /api/index/<conjunto>/run`), de 24 caracteres o más. Sin él, el endpoint no existe. |
 | `RAMPA_INDEX_AUTORUN` | activado | `0` para no auditar el conjunto `muestra` al arrancar. |
 | `RAMPA_INDEX_SETS_DIR` | `server/index-sets` | Carpeta con los conjuntos del índice. |
 | `RAMPA_TRUST_PROXY` | automático | `1` detrás de un proxy, para leer la IP real. Se activa solo en Railway, Render y Fly.io. |
@@ -324,10 +353,11 @@ El modo reglas no tiene costo por auditoría, y `rampa fix` sin `--ai` tampoco. 
 ## Estructura
 
 ```
+.github/           CI, CodeQL y Dependabot
 action.yml         GitHub Action (auditar, comentar el PR, abrir el PR con correcciones)
 client/            Interfaz (React 19, Vite, Tailwind 4)
   src/components/  Vista en vivo, informe, Vívelo, lector de pantalla, teclado, visión, adaptación, código
-  src/pages/       Inicio, auditoría, informe e índice público
+  src/pages/       Inicio, auditoría, informe, índice público, metodología y privacidad
 server/
   src/audit/       Motor determinista: axe, teclado, lector, visión, adaptación, legibilidad, Vívelo, puntaje
   src/agent/       Agente de Claude: prompt, herramientas (zod → JSON Schema), bucle, lectura fácil
@@ -336,10 +366,13 @@ server/
   src/headless/    Auditoría sin servidor (CLI y Action): URL, carpeta, archivo o demo
   src/cli.ts       rampa audit · rampa fix · rampa index
   src/jobs/        Cola de trabajos y eventos en vivo
-  src/lib/         Filtro de red anti-SSRF, límites, almacenamiento, insignia, Markdown, mensajes ES/EN
+  src/lib/         Filtro de red y proxy de salida, límites, retención, tarjetas y metadatos para compartir, insignia, Markdown, mensajes ES/EN
   demo-site/       Tienda de ejemplo con barreras plantadas, después de rampa fix (a-medias/) y corregida (mejorada/)
   index-sets/      Conjuntos de sitios del índice
 shared/            Tipos compartidos entre servidor e interfaz
+scripts/           Genera la imagen para compartir de la portada (client/public/og.png)
+docs/seguridad.md  Modelo de amenazas: cada defensa, dónde vive y qué prueba la comprueba
+SECURITY.md        Cómo reportar una vulnerabilidad
 examples/          Flujos de GitHub Actions listos para copiar
 tests/unit/        Pruebas unitarias (incluye la IA con cliente simulado)
 tests/e2e/         Pruebas de punta a punta (API, índice, interfaz y axe sobre la propia interfaz)

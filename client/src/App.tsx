@@ -5,6 +5,7 @@ import { Link, usePath } from "./lib/router";
 import { AuditPage } from "./pages/AuditPage";
 import { Home } from "./pages/Home";
 import { IndexList, IndexSetPage } from "./pages/IndexPage";
+import { MethodologyPage, PrivacyPage } from "./pages/InfoPages";
 
 export function App() {
   const path = usePath();
@@ -12,6 +13,8 @@ export function App() {
   const auditMatch = path.match(/^\/a\/([A-Za-z0-9_-]{8,32})\/?$/);
   const indexMatch = path.match(/^\/indice\/([a-z0-9-]{2,40})\/?$/);
   const isIndex = /^\/indice\/?$/.test(path);
+  const isMethod = /^\/metodologia\/?$/.test(path);
+  const isPrivacy = /^\/privacidad\/?$/.test(path);
 
   return (
     <div className="relative min-h-screen overflow-x-clip">
@@ -49,14 +52,41 @@ export function App() {
           <IndexSetPage id={indexMatch[1]} key={indexMatch[1]} />
         ) : isIndex ? (
           <IndexList />
+        ) : isMethod ? (
+          <MethodologyPage />
+        ) : isPrivacy ? (
+          <PrivacyPage />
         ) : (
           <Home />
         )}
       </main>
       <footer className="no-print mx-auto max-w-7xl px-5 pb-10 pt-16 text-sm text-mist-400 sm:px-8">
-        <div className="flex flex-col gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p>{t.footer}</p>
-          <p className="font-display text-mist-300">rampa · 2026</p>
+        <div className="flex flex-col gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-xl">{t.footer}</p>
+          <nav aria-label={lang === "es" ? "Sobre Rampa" : "About Rampa"}>
+            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <li>
+                <Link href="/metodologia" className="hover:text-mist-100" aria-current={isMethod ? "page" : undefined}>
+                  {lang === "es" ? "Metodología" : "Methodology"}
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacidad" className="hover:text-mist-100" aria-current={isPrivacy ? "page" : undefined}>
+                  {lang === "es" ? "Privacidad" : "Privacy"}
+                </Link>
+              </li>
+              <li>
+                <a href="https://github.com/Pedros178/rampa/security/policy" className="hover:text-mist-100">
+                  {lang === "es" ? "Seguridad" : "Security"}
+                </a>
+              </li>
+              <li>
+                <a href="https://github.com/Pedros178/rampa" className="hover:text-mist-100">
+                  {lang === "es" ? "Código abierto" : "Open source"}
+                </a>
+              </li>
+            </ul>
+          </nav>
         </div>
       </footer>
     </div>

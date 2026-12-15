@@ -4,6 +4,7 @@ import { runAgent, type AgentResult } from "../agent/agent.js";
 import { rewritePlain } from "../agent/plain.js";
 import { config } from "../config.js";
 import { AssetStore } from "../lib/assets.js";
+import { renderCard, reportCardInput } from "../lib/card.js";
 import type { NetGuard } from "../lib/netguard.js";
 import { levelName } from "../lib/messages.js";
 import { buildAdaptIssues, checkReading, checkReflow, checkSpacing, runAdapt } from "./adapt.js";
@@ -16,6 +17,7 @@ import { computeScore } from "./score.js";
 import { runScreenReader } from "./screenreader.js";
 import { AuditSession, type AuditSink } from "./session.js";
 import { runVision } from "./vision.js";
+import { classifyLoadError, loadErrorMessage, UserFacingError } from "../lib/errors.js";
 
 export interface AuditOptions {
   id: string;
@@ -49,7 +51,7 @@ export async function runAudit(browser: Browser, opts: AuditOptions): Promise<Au
   };
 
   try {
-    await session.open(browser);
+    await session.open(browser, { targetUrl: opts.navigateUrl });
 
     // 1. Cargar la página
     const loaded = await phase("load", async () => {
@@ -57,16 +59,17 @@ export async function runAudit(browser: Browser, opts: AuditOptions): Promise<Au
       try {
         await session.goto(opts.navigateUrl);
       } catch (err) {
-        const reason = err instanceof Error ? err.message.split("\n")[0].replace(/^page\.goto: /, "") : "error";
-        session.log("loadFailed", { reason }, "warn");
-        throw new Error(opts.lang === "es" ? `No se pudo abrir la página: ${reason}` : `Couldn't open the page: ${reason}`);
+        const kind = classifyLoadError(err instanceof Error ? err.message : String(err));
+        const message = loadErrorMessage(opts.lang, kind);
+        session.log("loadFailed", { reason: message }, "warn");
+        throw new UserFacingError(message, `load_${kind}`);
       }
       await session.run("window.__rampa.warmUp(4000)");
       const title = (await session.page.title()).trim();
       session.log("loaded", { title: title || opts.url });
       const before = await session.screenshotPage("page-before.jpg");
       const contentLang = await session.run<string>("window.__rampa.guessLang()");
-      const h1 = await session.page.evaluate<string>("(document.querySelector('h1')?.innerText || '').trim().slice(0, 80)");
+      const h1 = await session.evaluate<string>("(document.querySelector('h1')?.innerText || '').trim().slice(0, 80)");
       return { title, before, contentLang, titleHint: h1 || new URL(session.page.url()).hostname, finalUrl: session.page.url() };
     });
 
@@ -82,10 +85,10 @@ export async function runAudit(browser: Browser, opts: AuditOptions): Promise<Au
     const { keyboard, goal, experienceBefore } = await phase("keyboard", async () => {
       session.log("keyboardStart");
       const { frames, ...result } = await runKeyboard(session, { live: true, frames: { prefix: "kb-before", max: 24 } });
-      const goal = pickGoal(opts.lang, result);
-      const target = goal.blockedBy ? await captureTarget(session, goal.blockedBy.selector, "kb-before-target.jpg") : null;
-      const experienceBefore = buildExperience(opts.lang, { title: loaded.title, keyboard: result, frames, goal, target });
-      return { keyboard: result, goal, experienceBefore };
+      const picked = pickGoal(opts.lang, result);
+      const target = picked.blockedBy ? await captureTarget(session, picked.blockedBy.selector, "kb-before-target.jpg") : null;
+      const experience = buildExperience(opts.lang, { title: loaded.title, keyboard: result, frames, goal: picked, target });
+      return { keyboard: result, goal: picked, experienceBefore: experience };
     });
 
     // 4. Lector de pantalla
@@ -239,6 +242,10 @@ export async function runAudit(browser: Browser, opts: AuditOptions): Promise<Au
         usage: addUsage(ai?.usage ?? null, plainUsage),
       };
       await assets.save("report.json", JSON.stringify(r));
+      // Tarjeta para compartir el informe (vista previa en redes y mensajería). Si falla, el informe sigue valiendo.
+      await renderCard(browser, reportCardInput(r))
+        .then((png) => assets.save("card.png", png))
+        .catch((err: unknown) => console.warn("No se pudo dibujar la tarjeta del informe:", err instanceof Error ? err.message : err));
       session.log("reportDone");
       return r;
     });

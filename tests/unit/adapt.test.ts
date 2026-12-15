@@ -128,7 +128,7 @@ describe("problemas de adaptación", () => {
           { selector: "div > button:nth-of-type(1)", fix: ".add", text: "Agregar al carrito", height: 30, box: null },
           { selector: "div > button:nth-of-type(2)", fix: ".add", text: "Agregar al carrito", height: 42, box: null },
         ],
-      } as AdaptResult["spacing"],
+      },
       reading,
     });
     const issues = buildAdaptIssues(a, "es");
@@ -300,7 +300,7 @@ describe("lectura fácil con IA (cliente simulado)", () => {
     expect(p.thinking).toEqual({ type: "adaptive" });
     expect((p.output_config as { format: { type: string } }).format.type).toBe("json_schema");
     expect(p.fallbacks).toBe("default");
-    expect(String((p.messages as { content: string }[])[0].content)).toContain("[1] Dos.");
+    expect((p.messages as { content: string }[])[0].content).toContain("[1] Dos.");
   });
 
   it("no pide modelo de respaldo con Haiku y falla con un rechazo", async () => {

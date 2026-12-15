@@ -10,10 +10,12 @@ import { config } from "./config.js";
 import { ASSET_NAME, REPORT_ID } from "./lib/assets.js";
 import { badgeSvg } from "./lib/badge.js";
 import { getBrowser } from "./lib/browser.js";
+import { injectMeta, pageMeta } from "./lib/meta.js";
 import { newId } from "./lib/ids.js";
 import { NetGuard, normalizeUrl, UrlRejectedError, type Resolver } from "./lib/netguard.js";
-import { DailyLimiter } from "./lib/rateLimit.js";
-import { JobQueue } from "./jobs/queue.js";
+import { publicErrorMessage, UserFacingError } from "./lib/errors.js";
+import { clientKey, ConnectionCap, DailyLimiter, RequestLimiter } from "./lib/rateLimit.js";
+import { JobQueue, SHUTDOWN } from "./jobs/queue.js";
 import { isRunning, readIndex, runIndex } from "./index/runner.js";
 import { getSet, loadSets, setInfo } from "./index/sets.js";
 
@@ -49,23 +51,80 @@ const ERRORS = {
   },
 };
 
-export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; resolver?: Resolver } = {}) {
+/** Política de contenido de la interfaz: solo recursos propios, sin incrustarse en otros sitios. */
+export const CSP = [
+  "default-src 'self'",
+  "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "script-src 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+/** Funciones del navegador que la interfaz no usa: se apagan para todo el sitio. */
+export const PERMISSIONS_POLICY = [
+  "accelerometer=()",
+  "camera=()",
+  "display-capture=()",
+  "geolocation=()",
+  "gyroscope=()",
+  "hid=()",
+  "magnetometer=()",
+  "microphone=()",
+  "midi=()",
+  "payment=()",
+  "serial=()",
+  "usb=()",
+  "browsing-topics=()",
+  "clipboard-write=(self)",
+  "fullscreen=(self)",
+].join(", ");
+
+export interface AppDeps {
+  queue?: JobQueue;
+  limiter?: DailyLimiter;
+  resolver?: Resolver;
+  requests?: RequestLimiter;
+  streams?: ConnectionCap;
+}
+
+export function createApp(deps: AppDeps = {}) {
   const app = express();
   const queue = deps.queue ?? new JobQueue(config.maxConcurrent, config.maxQueue);
   const limiter = deps.limiter ?? new DailyLimiter();
+  const requests = deps.requests ?? new RequestLimiter(config.requestsPerMinute);
+  const streams = deps.streams ?? new ConnectionCap(config.maxStreamsPerClient, config.maxStreams);
   if (config.trustProxy) app.set("trust proxy", config.trustProxy);
   app.disable("x-powered-by");
 
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    if (!req.path.startsWith("/demo")) {
-      res.setHeader(
-        "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'",
-      );
+    res.setHeader("Permissions-Policy", PERMISSIONS_POLICY);
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    res.setHeader("X-Frame-Options", "DENY");
+    if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    if (!req.path.startsWith("/demo")) res.setHeader("Content-Security-Policy", CSP);
+    // Los informes son privados por enlace: no deben aparecer en buscadores.
+    if (req.path.startsWith("/a/") || req.path.startsWith("/api/reports/") || req.path.startsWith("/api/audits")) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
     }
     next();
+  });
+
+  // Límite general por visitante. Las imágenes de los informes y la insignia son archivos baratos y
+  // se piden en ráfaga (una página de informe trae decenas), así que no cuentan.
+  app.use("/api", (req, res, next) => {
+    if (req.path === "/health" || /^\/reports\/[^/]+\/(assets\/|badge\.svg$)/.test(req.path)) return next();
+    const wait = requests.hit(clientKey(req.ip));
+    if (!wait) return next();
+    res.setHeader("Retry-After", String(wait));
+    res.status(429).json({ error: "too_many_requests" });
   });
   app.use(express.json({ limit: "10kb" }));
 
@@ -82,6 +141,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
       model: config.ai.apiKeyPresent ? config.ai.model : null,
       limits: { aiPerDay: config.limitAiPerDay, rulesPerDay: config.limitRulesPerDay },
       demoPath: "/demo/",
+      retentionDays: config.retentionDays,
     };
     res.json(body);
   });
@@ -96,7 +156,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
     let navigateUrl: string;
     let guard: NetGuard;
     if (rawUrl.trim().toLowerCase() === DEMO_KEYWORD) {
-      displayUrl = `${req.protocol}://${req.get("host")}/demo/`;
+      displayUrl = `${publicOrigin(req)}/demo/`;
       navigateUrl = `http://127.0.0.1:${config.port}/demo/`;
       guard = new NetGuard({ allowLoopbackPort: config.port, resolver: deps.resolver });
     } else {
@@ -113,7 +173,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
 
     if (queue.isFull()) return res.status(503).json({ error: ERRORS[lang].busy });
 
-    const ip = req.ip ?? "unknown";
+    const ip = clientKey(req.ip);
     let useAI = parsed.data.useAI && config.ai.apiKeyPresent;
     let notice: string | undefined;
     if (useAI && limiter.remaining("ai:global", config.limitAiGlobalPerDay) === 0) {
@@ -130,7 +190,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
     }
 
     const id = newId();
-    const job = queue.enqueue(id, async (job) => {
+    const queued = queue.enqueue(id, async (job) => {
       const sink = { emit: (event: AuditEvent) => queue.emit(job, event) };
       const timer = setTimeout(() => job.controller.abort(), config.auditTimeoutMs);
       try {
@@ -140,21 +200,34 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
         queue.emit(job, { type: "done", reportId: id });
       } catch (err) {
         job.status = "error";
-        const message = job.controller.signal.aborted
-          ? lang === "es" ? "La auditoría tardó demasiado y se detuvo." : "The audit took too long and was stopped."
-          : err instanceof Error ? err.message.split("\n")[0].slice(0, 240) : "error";
+        const aborted = job.controller.signal.aborted;
+        const shuttingDown = job.controller.signal.reason === SHUTDOWN;
+        // El detalle técnico se queda en el registro del servidor; la persona ve un mensaje claro.
+        if (!aborted && !(err instanceof UserFacingError)) console.error(`Auditoría ${id} falló:`, err);
+        const message = shuttingDown
+          ? queue.restartingMessage(lang)
+          : aborted
+            ? lang === "es" ? "La auditoría tardó demasiado y se detuvo." : "The audit took too long and was stopped."
+            : publicErrorMessage(err, lang);
         queue.emit(job, { type: "error", message });
       } finally {
         clearTimeout(timer);
       }
-    });
-    queue.emit(job, { type: "meta", url: displayUrl, mode: useAI ? "ai" : "rules" });
+    }, lang);
+    queue.emit(queued, { type: "meta", url: displayUrl, mode: useAI ? "ai" : "rules" });
     res.status(202).json({ id, mode: useAI ? "ai" : "rules", notice });
   });
 
   app.get("/api/audits/:id/events", async (req, res) => {
-    const id = String(req.params.id);
+    const id = req.params.id;
     const job = queue.get(id);
+    // Cada conexión en vivo ocupa memoria y un socket: se limita por visitante y en total.
+    const release = streams.acquire(clientKey(req.ip));
+    if (!release) {
+      res.setHeader("Retry-After", "30");
+      return res.status(429).json({ error: "too_many_streams" });
+    }
+    res.on("close", release);
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
@@ -182,7 +255,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
   });
 
   app.get("/api/reports/:id", async (req, res) => {
-    const id = String(req.params.id);
+    const id = req.params.id;
     if (!REPORT_ID.test(id)) return res.status(404).json({ error: "not_found" });
     try {
       const raw = await fsp.readFile(reportPath(id), "utf8");
@@ -195,10 +268,13 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
 
   // Insignia para el README: ![accesibilidad](https://tu-rampa/api/reports/<id>/badge.svg)
   app.get("/api/reports/:id/badge.svg", async (req, res) => {
-    const id = String(req.params.id);
+    const id = req.params.id;
     const lang = req.query.lang === "en" ? "en" : req.query.lang === "es" ? "es" : null;
     res.type("image/svg+xml");
     res.setHeader("Cache-Control", "public, max-age=300");
+    // La insignia se incrusta en README de otros sitios.
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
     if (!REPORT_ID.test(id)) return res.status(404).send(badgeSvg(null, lang ?? "es"));
     try {
       const report = JSON.parse(await fsp.readFile(reportPath(id), "utf8")) as AuditReport;
@@ -225,7 +301,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
   });
 
   app.get("/api/index/:set", (req, res) => {
-    const set = getSet(String(req.params.set));
+    const set = getSet(req.params.set);
     if (!set) return res.status(404).json({ error: "not_found" });
     const r = readIndex(set.id);
     const body: IndexResult = r
@@ -239,7 +315,7 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
     if (!config.adminToken) return res.status(404).json({ error: "not_found" });
     const given = (req.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
     if (!sameSecret(given, config.adminToken)) return res.status(401).json({ error: "unauthorized" });
-    const set = getSet(String(req.params.set));
+    const set = getSet(req.params.set);
     if (!set) return res.status(404).json({ error: "not_found" });
     if (isRunning(set.id)) return res.status(409).json({ error: "already_running" });
     const useAI = req.body?.ai === true && config.ai.apiKeyPresent;
@@ -248,28 +324,51 @@ export function createApp(deps: { queue?: JobQueue; limiter?: DailyLimiter; reso
   });
 
   app.get("/api/reports/:id/assets/:file", (req, res) => {
-    const id = String(req.params.id);
-    const file = String(req.params.file);
+    const id = req.params.id;
+    const file = req.params.file;
     if (!REPORT_ID.test(id) || !ASSET_NAME.test(file)) return res.status(404).end();
+    // La tarjeta del informe la piden redes y apps de mensajería desde otros orígenes.
+    if (file === "card.png") res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.sendFile(path.join(config.dataDir, "reports", id, file), { maxAge: "7d", immutable: true }, (err) => {
       if (err && !res.headersSent) res.status(404).end();
     });
   });
 
-  // Interfaz (compilada con Vite) + navegación de una sola página.
+  // Interfaz (compilada con Vite) + navegación de una sola página. Cada ruta recibe sus metadatos
+  // (título, descripción, tarjeta para compartir) ya en el HTML, para buscadores y vistas previas.
   if (fs.existsSync(config.clientDir)) {
+    const indexHtml = fs.readFileSync(path.join(config.clientDir, "index.html"), "utf8");
     app.use(express.static(config.clientDir, { index: false, maxAge: "1h" }));
-    app.get(/^\/(?!api\/|demo\/).*/, (_req, res) => {
-      res.sendFile(path.join(config.clientDir, "index.html"));
+    app.get(/^\/(?!api\/|demo\/).*/, async (req, res) => {
+      const meta = await pageMeta(req.path);
+      res.setHeader("Cache-Control", "no-cache");
+      res.type("html").send(injectMeta(indexHtml, meta, publicOrigin(req)));
     });
   }
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    // Errores del cliente (JSON mal formado, cuerpo demasiado grande): 4xx sin detalles internos.
+    const status = typeof (err as { status?: unknown })?.status === "number" ? (err as { status: number }).status : 500;
+    if (status >= 400 && status < 500) {
+      if (!res.headersSent) res.status(status).json({ error: status === 413 ? "too_large" : "bad_request" });
+      return;
+    }
     console.error(err);
     if (!res.headersSent) res.status(500).json({ error: "internal_error" });
   });
 
-  return { app, queue };
+  return { app, queue, streams };
+}
+
+/**
+ * Origen público para enlaces absolutos. Se prefiere el configurado (RAMPA_PUBLIC_URL o el dominio de
+ * Railway); si no hay, se usa el de la petición, validando la cabecera Host para no reflejar basura.
+ */
+export function publicOrigin(req: Request): string {
+  if (config.publicUrl) return config.publicUrl;
+  const host = req.get("host") ?? "";
+  const valid = /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i.test(host);
+  return `${req.protocol}://${valid ? host : `localhost:${config.port}`}`;
 }
 
 /** Compara secretos en tiempo constante. */

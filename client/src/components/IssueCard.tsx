@@ -13,7 +13,8 @@ export function CodeBlock({ label, code, tone }: { label: string; code: string; 
   useEffect(() => {
     const el = preRef.current;
     if (!el) return;
-    const check = () => setScrollable(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    // Se vuelve a medir cuando cambia el código (cambia el contenido, no siempre el tamaño de la caja).
+    const check = () => setScrollable(code.length > 0 && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1));
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);

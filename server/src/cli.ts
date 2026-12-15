@@ -62,7 +62,7 @@ async function cmdAudit(args: string[]): Promise<number> {
   if (minScore !== undefined && !(minScore >= 0 && minScore <= 100)) fail("--min-score debe ser un número entre 0 y 100.");
   const lang = langOf(values.lang);
 
-  const outDir = path.resolve(values.out!);
+  const outDir = path.resolve(values.out);
   fs.mkdirSync(outDir, { recursive: true });
   config.dataDir = outDir;
 

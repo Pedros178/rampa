@@ -106,13 +106,13 @@ export function KeyboardMap({ keyboard, image }: { keyboard: KeyboardResult; ima
               {t.legendUnreachable}
             </li>
           </ul>
-          <ol
-            tabIndex={0}
-            aria-label={fmt(t.stops, { n: keyboard.steps.length })}
-            className="mt-4 max-h-[460px] space-y-1 overflow-y-auto pr-1 text-sm"
-            onMouseLeave={() => setHover(null)}
-          >
+          {/* Contenedor con scroll: enfocable para que el teclado también pueda desplazarlo (WCAG 2.1.1). */}
+          <div role="region" tabIndex={0} aria-label={fmt(t.stops, { n: keyboard.steps.length })} className="mt-4 max-h-[460px] overflow-y-auto pr-1">
+          {/* El resaltado al pasar el ratón es solo visual: la misma información está en el texto de cada paso. */}
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <ol className="space-y-1 text-sm" onMouseLeave={() => setHover(null)}>
             {keyboard.steps.map((s) => (
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
               <li
                 key={s.index}
                 onMouseEnter={() => setHover(s.index)}
@@ -141,6 +141,7 @@ export function KeyboardMap({ keyboard, image }: { keyboard: KeyboardResult; ima
               </li>
             ))}
           </ol>
+          </div>
           {keyboard.unreachable.length > 0 && (
             <div className="mt-4">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-mist-400">{t.legendUnreachable}</h4>

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import type { AxeNode, AxeViolation, Box, Impact, Lang } from "../../../shared/types.js";
 import type { AuditSession } from "./session.js";
+import { asText } from "../lib/text.js";
 
 const require = createRequire(import.meta.url);
 const axeSource: string = (require("axe-core") as { source: string }).source;
@@ -58,11 +59,9 @@ function ratio(raw: unknown): number {
 }
 
 export async function runAxe(session: AuditSession, lang: Lang): Promise<AxeOutcome> {
-  const page = session.page;
-  const loaded = await page.evaluate("typeof window.axe !== 'undefined'");
-  if (!loaded) await page.evaluate(axeSource);
   const options = { locale: lang === "es" ? axeLocaleEs : null, tags: TAGS };
-  const raw = (await page.evaluate(`(async (o) => {
+  // axe-core corre en el mundo aislado de Rampa: la página no puede reemplazarlo ni alterar sus resultados.
+  const raw = await session.evaluate<RawResult>(`(async (o) => {
     if (o.locale) axe.configure({ locale: o.locale });
     const r = await axe.run(document, { runOnly: { type: "tag", values: o.tags }, resultTypes: ["violations"], elementRef: false, iframes: false });
     return {
@@ -71,16 +70,16 @@ export async function runAxe(session: AuditSession, lang: Lang): Promise<AxeOutc
       passes: r.passes.length,
       incomplete: r.incomplete.length,
     };
-  })(${JSON.stringify(options)})`)) as RawResult;
+  })(${JSON.stringify(options)})`, [{ name: "axe", source: axeSource }]);
 
   const violations: AxeViolation[] = [];
   for (const v of raw.violations) {
     const nodes = v.nodes.slice(0, MAX_NODES);
-    const selectors = nodes.map((n) => (n.target.every((t) => typeof t === "string") ? (n.target as string[]).join(" ") : ""));
+    const selectors = nodes.map((n) => (n.target.every((t) => typeof t === "string") ? n.target.join(" ") : ""));
     const boxes = await session.run<(Box | null)[]>(`window.__rampa.boxesOf(${JSON.stringify(selectors)})`).catch(() => selectors.map(() => null));
     const mapped: AxeNode[] = nodes.map((n, i) => {
       const node: AxeNode = {
-        target: selectors[i] || String(n.target[0] ?? ""),
+        target: selectors[i] || (Array.isArray(n.target[0]) ? n.target[0].map(asText).join(" ") : asText(n.target[0])),
         html: n.html.length > 400 ? `${n.html.slice(0, 399)}…` : n.html,
         summary: (n.failureSummary ?? "").replace(/\s+/g, " ").trim(),
         box: boxes[i] ?? null,
@@ -88,12 +87,12 @@ export async function runAxe(session: AuditSession, lang: Lang): Promise<AxeOutc
       const data = n.any?.find((c) => c.data !== null && typeof c.data === "object" && "fgColor" in c.data)?.data as Record<string, unknown> | undefined;
       if (data) {
         node.contrast = {
-          fg: String(data.fgColor),
-          bg: String(data.bgColor),
+          fg: asText(data.fgColor),
+          bg: asText(data.bgColor),
           ratio: ratio(data.contrastRatio),
           expected: ratio(data.expectedContrastRatio),
-          fontSize: data.fontSize ? String(data.fontSize) : undefined,
-          fontWeight: data.fontWeight ? String(data.fontWeight) : undefined,
+          fontSize: asText(data.fontSize) || undefined,
+          fontWeight: asText(data.fontWeight) || undefined,
         };
       }
       return node;
@@ -103,11 +102,25 @@ export async function runAxe(session: AuditSession, lang: Lang): Promise<AxeOutc
       impact: v.impact ?? "moderate",
       help: v.help,
       description: v.description,
-      helpUrl: v.helpUrl,
+      helpUrl: safeHelpUrl(v.helpUrl),
       wcag: wcagFromTags(v.tags),
       total: v.nodes.length,
       nodes: mapped,
     });
   }
   return { violations, stats: { passes: raw.passes, violations: raw.violations.length, incomplete: raw.incomplete } };
+}
+
+/** Solo se enlaza a la documentación oficial de axe por https; cualquier otra cosa se descarta. */
+export function safeHelpUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    if (host !== "dequeuniversity.com" && !host.endsWith(".dequeuniversity.com") && host !== "deque.com" && !host.endsWith(".deque.com")) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
 }

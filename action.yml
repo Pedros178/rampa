@@ -73,10 +73,12 @@ outputs:
 runs:
   using: "composite"
   steps:
+    # Las acciones de terceros van fijadas por SHA (una etiqueta se puede mover; un SHA no). Dependabot las actualiza.
     - name: Preparar Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 22
+        package-manager-cache: false
 
     - name: Instalar Rampa y Chromium
       shell: bash
@@ -105,7 +107,7 @@ runs:
 
     - name: Guardar el informe
       if: always() && steps.audit.outcome != 'skipped'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: rampa-report
         path: ${{ inputs.out }}

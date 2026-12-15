@@ -4,6 +4,7 @@ import { config } from "../config.js";
 import { roleName } from "../lib/messages.js";
 import { readTranscript } from "../audit/screenreader.js";
 import type { AuditSession } from "../audit/session.js";
+import { asText } from "../lib/text.js";
 
 type BetaTool = Anthropic.Beta.Messages.BetaTool;
 type ToolResultContent = Anthropic.Beta.Messages.BetaToolResultBlockParam["content"];
@@ -167,7 +168,7 @@ export async function executeTool(name: string, input: unknown, ctx: ToolContext
       for (let i = 0; i < (p.times ?? 1); i++) {
         await page.keyboard.press(p.key === "Space" ? " " : p.key);
         await page.waitForTimeout(110);
-        const a = await session.run<Active>("window.__rampa.active()").catch(() => ({ kind: "body" }) as Active);
+        const a = await session.run<Active>("window.__rampa.active()").catch((): Active => ({ kind: "body" }));
         lines.push(`${i + 1}. ${p.key} → ${describeActive(a)}`);
         if (a.kind !== "body" && a.vbox) {
           session.sink.emit({ type: "focus", box: a.vbox, viewport: config.viewport, label: `${roleName(session.lang, a.role ?? "")} «${a.name ?? ""}»`, visible: true });
@@ -193,7 +194,7 @@ export async function executeTool(name: string, input: unknown, ctx: ToolContext
         await locator.scrollIntoViewIfNeeded({ timeout: 3_000 });
         const buffer = await locator.screenshot({ type: "jpeg", quality: 78, timeout: 4_000, animations: "disabled" });
         const info = await session.run<Record<string, unknown>>(`window.__rampa.describe(${JSON.stringify(p.selector)})`);
-        return { content: await imageResult(buffer, `Element ${p.selector}: role=${String(info.role ?? "")}, accessible name="${String(info.accessibleName ?? "")}"`) };
+        return { content: await imageResult(buffer, `Element ${p.selector}: role=${asText(info.role)}, accessible name="${asText(info.accessibleName)}"`) };
       } catch {
         return { content: text(`Couldn't capture ${p.selector} (not found or not visible).`), isError: true };
       }
@@ -212,7 +213,7 @@ export async function executeTool(name: string, input: unknown, ctx: ToolContext
       }
       await page.waitForTimeout(350);
       const back = await stayOnSite(ctx);
-      const a = await session.run<Active>("window.__rampa.active()").catch(() => ({ kind: "body" }) as Active);
+      const a = await session.run<Active>("window.__rampa.active()").catch((): Active => ({ kind: "body" }));
       return { content: text(`Clicked. URL: ${page.url()}. Focus is now on: ${describeActive(a)}.${back}`) };
     }
     case "read_page": {
@@ -250,7 +251,7 @@ export async function executeTool(name: string, input: unknown, ctx: ToolContext
 /** Campos de narración: lo que el agente cuenta en vivo. */
 export function narrationOf(input: unknown): string | null {
   if (input && typeof input === "object" && "narration" in input) {
-    const n = (input as { narration: unknown }).narration;
+    const n = input.narration;
     return typeof n === "string" && n.trim() ? n.trim().slice(0, 300) : null;
   }
   return null;

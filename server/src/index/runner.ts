@@ -3,6 +3,7 @@ import path from "node:path";
 import type { AuditReport, Grade, IndexEntry, IndexResult, IndexStats, Lang } from "../../../shared/types.js";
 import { config } from "../config.js";
 import { auditTarget } from "../headless/run.js";
+import { UserFacingError } from "../lib/errors.js";
 import { setInfo, type IndexSet } from "./sets.js";
 
 export function indexPath(id: string): string {
@@ -66,14 +67,18 @@ export function entryFromReport(name: string, url: string, r: AuditReport): Inde
   };
 }
 
-function failureText(err: unknown, lang: Lang): string {
+export function failureText(err: unknown, lang: Lang): string {
+  // Los errores pensados para el público (p. ej. «el sitio tardó demasiado») se muestran tal cual.
+  if (err instanceof UserFacingError) return err.message;
   const raw = err instanceof Error ? err.message.split("\n")[0] : String(err);
   const es = lang === "es";
   if (/timeout|tardó|took too long/i.test(raw)) return es ? "El sitio tardó demasiado en responder." : "The site took too long to respond.";
   if (/ERR_NAME_NOT_RESOLVED|ENOTFOUND|unresolvable|No encontramos/i.test(raw)) return es ? "No se encontró el sitio (¿cambió la dirección?)." : "The site wasn't found (did the address change?).";
   if (/ERR_CONNECTION|ECONNREFUSED|ERR_TUNNEL|ERR_PROXY|403/i.test(raw)) return es ? "El sitio rechazó la conexión." : "The site refused the connection.";
   if (/private|internas|privadas|internal/i.test(raw)) return es ? "La dirección no está permitida." : "The address isn't allowed.";
-  return (es ? "No se pudo auditar: " : "Couldn't be audited: ") + raw.slice(0, 140);
+  // El detalle técnico no se publica en el índice: queda en el registro del servidor.
+  console.error("Índice: no se pudo auditar un sitio:", raw);
+  return es ? "No se pudo auditar el sitio en esta corrida." : "The site couldn't be audited in this run.";
 }
 
 export interface RunIndexOptions {

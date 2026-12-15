@@ -3,13 +3,12 @@ import type { Score } from "../../../shared/types";
 import { scoreColor } from "../lib/visual";
 
 export function ScoreRing({ score, label, size = 150, delay = 0 }: { score: Score; label: string; size?: number; delay?: number }) {
-  const [shown, setShown] = useState(0);
+  // Con «reducir movimiento», el número aparece directo, sin animación.
+  const [reduce] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [animated, setShown] = useState(0);
+  const shown = reduce ? score.value : animated;
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      setShown(score.value);
-      return;
-    }
+    if (reduce) return;
     let raf = 0;
     const start = performance.now() + delay;
     const tick = (now: number) => {
@@ -19,7 +18,7 @@ export function ScoreRing({ score, label, size = 150, delay = 0 }: { score: Scor
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [score.value, delay]);
+  }, [score.value, delay, reduce]);
 
   const stroke = 11;
   const r = (size - stroke) / 2;

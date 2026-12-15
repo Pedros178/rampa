@@ -28,7 +28,7 @@ export async function cmdIndex(args: string[]): Promise<number> {
     return 2;
   }
   if (values.out) config.dataDir = path.resolve(values.out);
-  const useAI = Boolean(values.ai) && config.ai.apiKeyPresent;
+  const useAI = values.ai && config.ai.apiKeyPresent;
   process.stderr.write(`Auditando ${set.sites.length} sitios de «${set.title.es}»…\n`);
   const result = await runIndex(set, {
     useAI,

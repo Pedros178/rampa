@@ -25,13 +25,14 @@ describe("normalizeUrl", () => {
     ["https://intranet/", "invalid"],
     ["", "invalid"],
   ])("rejects %s (%s)", (input, code) => {
+    let caught: unknown;
     try {
       normalizeUrl(input);
-      expect.unreachable();
     } catch (err) {
-      expect(err).toBeInstanceOf(UrlRejectedError);
-      expect((err as UrlRejectedError).code).toBe(code);
+      caught = err;
     }
+    expect(caught).toBeInstanceOf(UrlRejectedError);
+    expect((caught as UrlRejectedError).code).toBe(code);
   });
 });
 

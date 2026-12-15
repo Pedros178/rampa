@@ -13,9 +13,9 @@ jobs:
   rampa:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -25,12 +25,12 @@ jobs:
       - run: npx --yes serve -l 4173 dist &
       - run: npx --yes wait-on http://localhost:4173
 
-      - uses: Pedros178/rampa@main
+      - uses: Pedros178/rampa@v1
         with:
           target: http://localhost:4173
           min-score: 85
 
       # ¿Es HTML estático sin compilar? Basta con la carpeta:
-      # - uses: Pedros178/rampa@main
+      # - uses: Pedros178/rampa@v1
       #   with:
       #     target: ./public

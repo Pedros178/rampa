@@ -11,7 +11,8 @@ const AAA = new Set([
 ]);
 
 export function isOptional(wcag: string[]): boolean {
-  return wcag.length === 0 || wcag.every((c) => AAA.has(c));
+  // Sin criterios WCAG también cuenta como opcional (every() de una lista vacía es true).
+  return wcag.every((c) => AAA.has(c));
 }
 
 /**

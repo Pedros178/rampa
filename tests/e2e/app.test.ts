@@ -165,6 +165,15 @@ describe("API", () => {
     expect(badge.headers.get("content-type")).toContain("image/svg+xml");
     expect(await badge.text()).toContain(`${report.scoreBefore.value} · ${report.scoreBefore.grade}`);
 
+    // Tarjeta para compartir: el enlace del informe muestra su puntaje al pegarlo en redes y chats.
+    const card = await fetch(`${base}/api/reports/${id}/assets/card.png`);
+    expect(card.headers.get("content-type")).toBe("image/png");
+    expect((await card.arrayBuffer()).byteLength).toBeGreaterThan(10_000);
+    const shared = await (await fetch(`${base}/a/${id}`)).text();
+    expect(shared).toContain(`/api/reports/${id}/assets/card.png" />`);
+    expect(shared).toContain(`${report.scoreBefore.value}/100 (${report.scoreBefore.grade})`);
+    expect(shared).toContain('<meta name="robots" content="noindex, nofollow" />');
+
     // Las imágenes del informe existen y no se puede salir de la carpeta del informe.
     expect((await fetch(`${base}${report.page.before}`)).headers.get("content-type")).toBe("image/jpeg");
     expect((await fetch(`${base}/api/reports/${id}/assets/..%2F..%2Fpackage.json`)).status).toBe(404);
@@ -253,6 +262,13 @@ describe("UI", () => {
     await page.goto(`${base}/indice/muestra`);
     await page.getByRole("region", { name: /Ranking/ }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
+
+    for (const route of ["/metodologia", "/privacidad"]) {
+      await page.goto(`${base}${route}`);
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      expect(await page.getByRole("heading", { level: 2 }).count(), route).toBeGreaterThan(2);
+      expect(await axeViolations(page), route).toEqual([]);
+    }
     await page.close();
   });
 });

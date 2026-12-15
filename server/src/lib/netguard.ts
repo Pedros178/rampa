@@ -76,6 +76,7 @@ const defaultResolver: Resolver = async (hostname) => {
  */
 export class NetGuard {
   private cache = new Map<string, Promise<boolean>>();
+  private pins = new Map<string, Promise<string | null>>();
 
   constructor(
     /** allowPrivate: solo para la CLI (tu propia máquina o CI), nunca para el servidor público. */
@@ -102,6 +103,47 @@ export class NetGuard {
       this.cache.set(key, verdict);
     }
     return verdict;
+  }
+
+  /** El único puerto de loopback permitido (el sitio de demostración o la carpeta servida por la CLI). */
+  get loopbackPort(): number | undefined {
+    return this.options.allowLoopbackPort;
+  }
+
+  /** ¿Se permite cualquier dirección? (solo CLI y Action, en tu máquina o tu runner). */
+  get allowsPrivate(): boolean {
+    return Boolean(this.options.allowPrivate);
+  }
+
+  /**
+   * La IP exacta a la que el proxy de salida se conecta para este host, o null si no se permite.
+   * Se resuelve una sola vez por auditoría y se reutiliza: aunque el DNS cambie de respuesta
+   * (DNS rebinding), el navegador nunca llega a otra IP que la que se validó.
+   */
+  pin(hostname: string, port: number): Promise<string | null> {
+    const bare = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    if (this.options.allowLoopbackPort && isLoopbackHost(net.isIP(bare) === 6 ? `[${bare}]` : bare)) {
+      return Promise.resolve(port === this.options.allowLoopbackPort ? (net.isIP(bare) ? bare : "127.0.0.1") : null);
+    }
+    let pinned = this.pins.get(bare);
+    if (!pinned) {
+      pinned = this.resolvePin(bare);
+      this.pins.set(bare, pinned);
+    }
+    return pinned;
+  }
+
+  private async resolvePin(bare: string): Promise<string | null> {
+    if (net.isIP(bare)) return this.options.allowPrivate || !isPrivateAddress(bare) ? bare : null;
+    if (!this.options.allowPrivate && (bare === "localhost" || bare.endsWith(".localhost") || bare.endsWith(".internal") || bare.endsWith(".local"))) return null;
+    try {
+      const addresses = await (this.options.resolver ?? defaultResolver)(bare);
+      if (!addresses.length) return null;
+      if (!this.options.allowPrivate && addresses.some((a) => isPrivateAddress(a))) return null;
+      return addresses[0];
+    } catch {
+      return null;
+    }
   }
 
   private async check(hostname: string): Promise<boolean> {

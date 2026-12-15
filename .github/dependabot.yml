@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Las de desarrollo van juntas en un solo PR; las de producción, por separado para revisarlas con calma.
+      desarrollo:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # playwright debe coincidir con la imagen de Docker (mcr.microsoft.com/playwright): se actualiza a mano, junto con el Dockerfile.
+      - dependency-name: playwright
+
+  - package-ecosystem: github-actions
+    directories: [/, /.github/workflows]
+    schedule:
+      interval: weekly
+    groups:
+      acciones:
+        patterns: ["*"]

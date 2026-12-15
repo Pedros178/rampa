@@ -38,7 +38,7 @@ export function loadSets(dir = setsDir()): IndexSet[] {
       const parsed = SetFile.parse(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
       out.push(parsed);
     } catch (err) {
-      console.warn(`rampa: conjunto de índice inválido ${f}: ${err instanceof Error ? err.message.split("\n")[0] : err}`);
+      console.warn(`rampa: conjunto de índice inválido ${f}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
     }
   }
   return out;

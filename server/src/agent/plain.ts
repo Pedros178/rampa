@@ -4,8 +4,6 @@ import type { Lang, Usage } from "../../../shared/types.js";
 import { config } from "../config.js";
 import type { AgentClient } from "./agent.js";
 
-type StreamParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
-
 const Rewrites = z.object({
   rewrites: z.array(z.object({ index: z.number().int().min(0), text: z.string().min(1).max(4000) })),
 });
@@ -81,7 +79,7 @@ export async function rewritePlain(
     ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
   };
 
-  const message = await client.beta.messages.stream(params as unknown as StreamParams, { signal: options.signal }).finalMessage();
+  const message = await client.beta.messages.stream(params, { signal: options.signal }).finalMessage();
   if (message.stop_reason === "refusal") throw new Error(lang === "es" ? "el modelo rechazó la solicitud" : "the model declined the request");
   if (message.stop_reason === "max_tokens") throw new Error(lang === "es" ? "respuesta incompleta" : "incomplete response");
   const text = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");

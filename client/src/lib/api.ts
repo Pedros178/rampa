@@ -27,7 +27,7 @@ export const api = {
   /** Suscripción en vivo (Server-Sent Events). Devuelve la función para cerrarla. */
   events: (id: string, onEvent: (e: AuditEvent) => void): (() => void) => {
     const source = new EventSource(`/api/audits/${encodeURIComponent(id)}/events`);
-    source.onmessage = (msg) => {
+    source.addEventListener("message", (msg) => {
       try {
         const event = JSON.parse(msg.data) as AuditEvent;
         onEvent(event);
@@ -35,7 +35,11 @@ export const api = {
       } catch {
         // mensaje mal formado: se ignora
       }
-    };
+    });
+    // Si el servidor rechaza la conexión (p. ej. demasiadas abiertas), el navegador no reintenta: se avisa.
+    source.addEventListener("error", () => {
+      if (source.readyState === EventSource.CLOSED) onEvent({ type: "error", message: "connection_lost" });
+    });
     return () => source.close();
   },
 };

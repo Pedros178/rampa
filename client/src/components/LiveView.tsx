@@ -8,10 +8,12 @@ export function LiveView({ state, notice }: { state: LiveState; notice: string |
   const { t, fmt } = useI18n();
   const logRef = useRef<HTMLOListElement>(null);
 
+  // Cada mensaje nuevo baja el registro hasta el final.
+  const logCount = state.logs.length;
   useEffect(() => {
     const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [state.logs.length]);
+    if (el && logCount > 0) el.scrollTop = el.scrollHeight;
+  }, [logCount]);
 
   const phases = PHASES;
   const doneCount = phases.filter((p) => state.phases[p] === "done" || state.phases[p] === "skip").length;

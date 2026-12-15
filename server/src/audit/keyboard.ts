@@ -57,7 +57,7 @@ export async function runKeyboard(
     }
   };
 
-  await page.evaluate(`(() => {
+  await session.evaluate(`(() => {
     const ae = document.activeElement; if (ae && ae.blur) ae.blur();
     window.scrollTo(0, 0);
     if (document.body) { document.body.setAttribute("tabindex", "-1"); document.body.focus({ preventScroll: true }); document.body.removeAttribute("tabindex"); }
@@ -155,7 +155,7 @@ export async function runKeyboard(
   const skipLink = steps.slice(0, 3).some((s) => s.role === "link" && SKIP_LINK.test(s.name));
   const missingIndicator = steps.filter((s) => !s.visibleIndicator).length;
 
-  await page.evaluate("(() => { const ae = document.activeElement; if (ae && ae.blur) ae.blur(); window.scrollTo(0, 0); })()");
+  await session.evaluate("(() => { const ae = document.activeElement; if (ae && ae.blur) ae.blur(); window.scrollTo(0, 0); })()");
   if (live) session.sink.emit({ type: "focus", box: null, viewport: config.viewport, label: "", visible: true });
 
   if (live) {

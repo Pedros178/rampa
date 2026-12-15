@@ -1,4 +1,4 @@
-import type { AuditEvent } from "../../../shared/types.js";
+import type { AuditEvent, Lang } from "../../../shared/types.js";
 
 export type JobStatus = "queued" | "running" | "done" | "error";
 
@@ -11,7 +11,16 @@ export interface Job {
   lastFrame: AuditEvent | null;
   listeners: Set<(event: AuditEvent) => void>;
   controller: AbortController;
+  lang: Lang;
 }
+
+/** Motivo con el que se cancelan las auditorías en curso al apagar el servidor. */
+export const SHUTDOWN = "shutdown";
+
+const RESTARTING: Record<Lang, string> = {
+  es: "El servidor se está reiniciando. Vuelve a intentarlo en un minuto.",
+  en: "The server is restarting. Please try again in a minute.",
+};
 
 const MAX_HISTORY = 800;
 const KEEP_FINISHED_MS = 30 * 60 * 1000;
@@ -25,6 +34,7 @@ export class JobQueue {
   private jobs = new Map<string, Job>();
   private waiting: { job: Job; run: (job: Job) => Promise<void> }[] = [];
   private running = 0;
+  private closed = false;
 
   constructor(
     private readonly maxConcurrent: number,
@@ -38,15 +48,20 @@ export class JobQueue {
   }
 
   isFull(): boolean {
-    return this.waiting.length >= this.maxQueue;
+    return this.closed || this.waiting.length >= this.maxQueue;
+  }
+
+  get active(): number {
+    return this.running;
   }
 
   get(id: string): Job | undefined {
     return this.jobs.get(id);
   }
 
-  enqueue(id: string, run: (job: Job) => Promise<void>): Job {
+  enqueue(id: string, run: (job: Job) => Promise<void>, lang: Lang = "es"): Job {
     const job: Job = {
+      lang,
       id,
       status: "queued",
       createdAt: Date.now(),
@@ -76,8 +91,30 @@ export class JobQueue {
     return () => job.listeners.delete(listener);
   }
 
+  /**
+   * Apagado ordenado: no acepta más trabajos, avisa a los que esperaban y deja terminar los que corren
+   * hasta `graceMs`; los que sigan después se cancelan.
+   */
+  async drain(graceMs: number): Promise<void> {
+    this.closed = true;
+    for (const { job } of this.waiting.splice(0)) {
+      job.status = "error";
+      this.emit(job, { type: "error", message: RESTARTING[job.lang] });
+    }
+    const deadline = Date.now() + graceMs;
+    while (this.running > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+    if (this.running === 0) return;
+    for (const job of this.jobs.values()) if (job.status === "running") job.controller.abort(SHUTDOWN);
+    const hard = Date.now() + 5_000;
+    while (this.running > 0 && Date.now() < hard) await new Promise((r) => setTimeout(r, 100));
+  }
+
+  restartingMessage(lang: Lang): string {
+    return RESTARTING[lang];
+  }
+
   private pump(): void {
-    while (this.running < this.maxConcurrent && this.waiting.length > 0) {
+    while (!this.closed && this.running < this.maxConcurrent && this.waiting.length > 0) {
       const next = this.waiting.shift()!;
       this.running++;
       next.job.status = "running";

@@ -1,6 +1,7 @@
 import type { AuditReport, Issue, Lang } from "../../../shared/types.js";
 import type { PendingIssue } from "./safe.js";
 import type { FixChange } from "./workspace.js";
+import { mdCell, mdInlineCode, mdUrl } from "../lib/markdown.js";
 
 const T = {
   es: {
@@ -40,7 +41,7 @@ const T = {
   },
 };
 
-const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").replace(/`/g, "ˋ");
+const cell = mdCell;
 
 /** Texto del pull request (y resumen en la terminal) con lo que se corrigió y lo que falta. */
 export function fixSummaryMarkdown(report: AuditReport, changes: FixChange[], pending: PendingIssue[]): string {
@@ -52,7 +53,7 @@ export function fixSummaryMarkdown(report: AuditReport, changes: FixChange[], pe
   if (!changes.length) {
     lines.push(t.none, "");
   } else {
-    lines.push(t.intro(report.url, report.scoreBefore.value, report.scoreBefore.grade, changes.length, files.size));
+    lines.push(t.intro(mdUrl(report.url), report.scoreBefore.value, report.scoreBefore.grade, changes.length, files.size));
     if (report.scoreAfter.value > report.scoreBefore.value) lines.push(t.estimate(report.scoreAfter.value));
     lines.push("", `### ${t.changes}`, "", `| ${t.barrier} | WCAG | ${t.file} | ${t.change} |`, "|---|---|---|---|");
     const groups = new Map<string, FixChange[]>();
@@ -62,7 +63,7 @@ export function fixSummaryMarkdown(report: AuditReport, changes: FixChange[], pe
       const issue = issues.get(id);
       const name = issue?.title ?? id;
       const wcag = issue?.wcag.join(", ") || "—";
-      const where = [...new Set(list.map((c) => `\`${cell(c.file)}\``))].join(", ");
+      const where = [...new Set(list.map((c) => mdInlineCode(c.file).replace(/\|/g, "\\|")))].join(", ");
       const what = [...new Set(list.map((c) => cell(c.summary) + (c.origin === "ai" ? ` _(${t.ai})_` : "")))];
       const shown = what.slice(0, PER_ROW).join("<br>") + (what.length > PER_ROW ? `<br>${t.more(what.length - PER_ROW)}` : "");
       lines.push(`| ${cell(name)} | ${wcag} | ${where} | ${shown} |`);
@@ -73,7 +74,7 @@ export function fixSummaryMarkdown(report: AuditReport, changes: FixChange[], pe
     lines.push(`### ${t.review}`, "", t.reviewIntro, "");
     for (const p of pending) {
       const wcag = p.issue.wcag.length ? ` (WCAG ${p.issue.wcag.join(", ")})` : "";
-      lines.push(`- **${p.issue.title}**${wcag}: ${p.issue.howToFix}${p.reason === "not_found" ? ` ${t.notFound}` : ""}`);
+      lines.push(`- **${mdCell(p.issue.title)}**${wcag}: ${mdCell(p.issue.howToFix)}${p.reason === "not_found" ? ` ${t.notFound}` : ""}`);
     }
     lines.push("");
   }

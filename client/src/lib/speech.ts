@@ -15,8 +15,8 @@ export function speak(text: string, lang: Lang, rate: number, onEnd: () => void)
     u.lang = lang === "es" ? "es-ES" : "en-US";
     if (voice) u.voice = voice;
     u.rate = rate * 1.1;
-    u.onend = onEnd;
-    u.onerror = onEnd;
+    u.addEventListener("end", onEnd);
+    u.addEventListener("error", onEnd);
     synth.cancel();
     synth.speak(u);
   } else {

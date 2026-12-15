@@ -2,7 +2,7 @@
   "name": "rampa",
   "version": "1.0.0",
   "private": true,
-  "description": "Agente de IA que audita la accesibilidad de cualquier sitio web navegándolo como lo haría una persona con discapacidad, y entrega las correcciones listas.",
+  "description": "Agente de IA que audita la accesibilidad de cualquier sitio web naveg\u00e1ndolo como lo har\u00eda una persona con discapacidad, y entrega las correcciones listas.",
   "type": "module",
   "bin": {
     "rampa": "dist/server/src/cli.js"
@@ -19,6 +19,8 @@
     "build:server": "tsc -p server/tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/server/src/index.js",
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json --noEmit",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "check": "npm run typecheck && npm run lint && npm test",
     "test": "vitest run",
     "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts",
     "rampa": "tsx --env-file-if-exists=.env server/src/cli.ts",
@@ -44,6 +46,8 @@
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
     "lucide-react": "^1.91.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

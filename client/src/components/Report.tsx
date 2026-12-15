@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { IMPACTS, PERSONAS, type AuditReport, type Persona } from "../../../shared/types";
 import { impactLabel, personaLabel, useI18n } from "../lib/i18n";
 import { Link } from "../lib/router";
+import { safeHref } from "../lib/safe";
 import { fmtNumber, impactColor, personaIcon } from "../lib/visual";
 import { AdaptPanel } from "./AdaptPanel";
 import { BeforeAfter } from "./BeforeAfter";
@@ -74,7 +75,7 @@ export function Report({ report }: { report: AuditReport }) {
             <h1 className="mt-3 break-words font-display text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{report.title || report.url}</h1>
             {report.title && (
             <a
-              href={report.url}
+              href={safeHref(report.url)}
               target="_blank"
               rel="noreferrer"
               className="mt-2 inline-flex max-w-full items-center gap-1.5 truncate rounded text-mist-300 underline decoration-white/20 underline-offset-4 hover:text-mist-100"
@@ -331,9 +332,13 @@ export function Report({ report }: { report: AuditReport }) {
                     {report.axe.map((v) => (
                       <tr key={v.id} className="border-t border-white/5">
                         <td className="py-2 pr-4">
-                          <a href={v.helpUrl} target="_blank" rel="noreferrer" className="font-mono text-mist-100 underline decoration-white/20 underline-offset-2">
-                            {v.id}
-                          </a>
+                          {safeHref(v.helpUrl) ? (
+                            <a href={safeHref(v.helpUrl)} target="_blank" rel="noreferrer" className="font-mono text-mist-100 underline decoration-white/20 underline-offset-2">
+                              {v.id}
+                            </a>
+                          ) : (
+                            <span className="font-mono text-mist-100">{v.id}</span>
+                          )}
                           <span className="block text-xs text-mist-400">{v.help}</span>
                         </td>
                         <td className="py-2 pr-4">

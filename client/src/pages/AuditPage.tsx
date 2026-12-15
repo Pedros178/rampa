@@ -79,7 +79,15 @@ export function AuditPage({ id }: { id: string }) {
     return (
       <div className="mx-auto max-w-2xl px-5 py-24 text-center sm:px-8" role="alert">
         <h1 className="font-display text-3xl font-semibold">{notFound ? t.notFound : t.auditError}</h1>
-        {!notFound && <p className="mt-4 text-mist-300">{live.error ?? loadError}</p>}
+        {!notFound && (
+          <p className="mt-4 text-mist-300">
+            {live.error === "connection_lost"
+              ? lang === "es"
+                ? "Se perdió la conexión en vivo con el servidor. Recarga la página para ver cómo va tu auditoría."
+                : "The live connection to the server was lost. Reload the page to see how your audit is going."
+              : (live.error ?? loadError)}
+          </p>
+        )}
         <Link href="/" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-lime-400 px-5 py-3 font-semibold text-ink-950 hover:bg-lime-300">
           <RotateCcw size={18} aria-hidden="true" />
           {t.tryAgain}

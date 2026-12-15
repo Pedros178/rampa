@@ -131,7 +131,8 @@ export function Vivelo({ experience, lang: reportLang }: { experience: { before:
       window.clearTimeout(timer);
       stop();
     };
-  }, [playing, index, mode, version, voice, rate, caption, m.speech, moments.length, reportLang, stop]);
+    // `m` cambia con cada momento (y con la versión antes/después): aunque dos momentos digan lo mismo, se reproduce.
+  }, [playing, m, mode, voice, rate, caption, moments.length, reportLang, stop]);
 
   const go = (i: number) => {
     stop();

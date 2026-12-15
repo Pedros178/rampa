@@ -332,6 +332,8 @@ export interface PublicConfig {
   model: string | null;
   limits: { aiPerDay: number; rulesPerDay: number };
   demoPath: string;
+  /** Días que se guardan los informes (0: no se borran solos). */
+  retentionDays: number;
 }
 
 export interface CreateAuditRequest {

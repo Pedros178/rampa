@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import Anthropic, { APIError } from "@anthropic-ai/sdk";
 import type { Issue, Journey, KeyboardResult, ScreenReaderResult, Usage } from "../../../shared/types.js";
 import { config, type Effort } from "../config.js";
 import type { AuditSession } from "../audit/session.js";
@@ -107,12 +107,12 @@ export async function runAgent(session: AuditSession, input: AgentInput, options
 
     let message: BetaMessage;
     try {
-      message = await client.beta.messages.stream({ ...baseParams, messages } as StreamParams, { signal }).finalMessage();
+      message = await client.beta.messages.stream({ ...baseParams, messages }, { signal }).finalMessage();
       jsonRetries = 0;
     } catch (err) {
       if (signal.aborted) break;
       // Entrada de herramienta ilegible o conexión cortada: se reintenta el mismo turno. Los errores de la API se propagan.
-      if (err instanceof Anthropic.APIError || jsonRetries++ >= 2) throw err;
+      if (err instanceof APIError || jsonRetries++ >= 2) throw err;
       turn--;
       continue;
     }

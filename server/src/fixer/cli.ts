@@ -34,7 +34,7 @@ export async function cmdFix(args: string[]): Promise<number> {
     process.stderr.write(`rampa: ${reportPath} no parece un informe de Rampa.\n`);
     return 2;
   }
-  const repo = path.resolve(values.repo!);
+  const repo = path.resolve(values.repo);
   if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) {
     process.stderr.write(`rampa: la carpeta ${repo} no existe.\n`);
     return 2;
