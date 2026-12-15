@@ -44,6 +44,7 @@ Ejemplos de lo que nos interesa mucho:
 - XSS o inyección en la interfaz, en las tarjetas para compartir, en el Markdown o en los pull requests que genera Rampa.
 - Que una página o una respuesta de la IA haga que `rampa fix` escriba código malicioso o toque archivos fuera de lo esperado.
 - Saltarse los límites de uso o de costo de la IA, o filtrar secretos (la clave de la API, el token de administración).
+- Borrar un informe sin su llave, o leer la llave o su huella desde fuera del servidor.
 
 ## Qué queda fuera del alcance
 
@@ -65,6 +66,6 @@ Ejemplos de lo que nos interesa mucho:
 
 **Please do not open a public issue.** Report vulnerabilities privately: go to the repository's **Security** tab, then **Report a vulnerability**. We confirm receipt within 3 business days and give a first assessment within 7 days. We aim to fix critical and high issues within 30 days and publish an advisory when the fix ships. Only `main` (and the latest release, once published) is supported.
 
-In scope: the server, web interface, CLI, GitHub Action and Docker image. We especially want reports about SSRF and DNS rebinding, a page tampering with its own score, XSS or injection in the UI, share cards, Markdown or generated pull requests, `rampa fix` writing malicious code, bypassing usage or AI cost limits, and secret leaks. Out of scope: accessibility issues in audited sites, volumetric DoS, deliberately weakened self-hosted configurations (such as limits set to 0, or the CLI's `--allow-private`, which the server never uses), and already-disclosed dependency advisories.
+In scope: the server, web interface, CLI, GitHub Action and Docker image. We especially want reports about SSRF and DNS rebinding, a page tampering with its own score, XSS or injection in the UI, share cards, Markdown or generated pull requests, `rampa fix` writing malicious code, bypassing usage or AI cost limits, deleting a report without its key, and secret leaks. Out of scope: accessibility issues in audited sites, volumetric DoS, deliberately weakened self-hosted configurations (such as limits set to 0, or the CLI's `--allow-private`, which the server never uses), and already-disclosed dependency advisories.
 
 The full threat model is in [docs/seguridad.md](docs/seguridad.md) (Spanish).

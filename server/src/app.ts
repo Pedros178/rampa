@@ -132,7 +132,7 @@ export function createApp(deps: AppDeps = {}) {
   app.use("/demo", express.static(config.demoDir, { maxAge: "1h" }));
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, version: config.version });
   });
 
   app.get("/api/config", (_req, res) => {
@@ -142,6 +142,7 @@ export function createApp(deps: AppDeps = {}) {
       limits: { aiPerDay: config.limitAiPerDay, rulesPerDay: config.limitRulesPerDay },
       demoPath: "/demo/",
       retentionDays: config.retentionDays,
+      version: config.version,
     };
     res.json(body);
   });
@@ -190,6 +191,9 @@ export function createApp(deps: AppDeps = {}) {
     }
 
     const id = newId();
+    // Quien crea la auditoría recibe una llave para borrarla después. En disco solo queda su huella
+    // (sha256), en un archivo que la ruta de recursos nunca sirve.
+    const deleteToken = await saveOwnerToken(id);
     const queued = queue.enqueue(id, async (job) => {
       const sink = { emit: (event: AuditEvent) => queue.emit(job, event) };
       const timer = setTimeout(() => job.controller.abort(), config.auditTimeoutMs);
@@ -215,7 +219,31 @@ export function createApp(deps: AppDeps = {}) {
       }
     }, lang);
     queue.emit(queued, { type: "meta", url: displayUrl, mode: useAI ? "ai" : "rules" });
-    res.status(202).json({ id, mode: useAI ? "ai" : "rules", notice });
+    res.status(202).json({ id, mode: useAI ? "ai" : "rules", notice, deleteToken });
+  });
+
+  // Borrar un informe: solo con la llave que recibió quien lo creó. Los informes del índice no tienen
+  // llave, así que nadie puede borrarlos desde fuera.
+  app.delete("/api/reports/:id", async (req, res) => {
+    const id = req.params.id;
+    if (!REPORT_ID.test(id)) return res.status(404).json({ error: "not_found" });
+    const dir = path.join(config.dataDir, "reports", id);
+    if (!fs.existsSync(dir)) return res.status(404).json({ error: "not_found" });
+    const given = /^Bearer ([A-Za-z0-9_-]{20,128})$/.exec(req.get("authorization") ?? "")?.[1];
+    let stored = "";
+    try {
+      stored = (await fsp.readFile(path.join(dir, OWNER_FILE), "utf8")).trim();
+    } catch {
+      // sin archivo de dueño: nadie puede borrarlo
+    }
+    if (!given || !/^[0-9a-f]{64}$/.test(stored) || !crypto.timingSafeEqual(Buffer.from(stored, "hex"), sha256(given))) {
+      return res.status(403).json({ error: "forbidden" });
+    }
+    const job = queue.get(id);
+    if (job && (job.status === "queued" || job.status === "running")) return res.status(409).json({ error: "busy" });
+    await fsp.rm(dir, { recursive: true, force: true });
+    queue.forget(id);
+    res.status(204).end();
   });
 
   app.get("/api/audits/:id/events", async (req, res) => {
@@ -376,6 +404,26 @@ function sameSecret(a: string, b: string): boolean {
   const ha = crypto.createHash("sha256").update(a).digest();
   const hb = crypto.createHash("sha256").update(b).digest();
   return a.length > 0 && crypto.timingSafeEqual(ha, hb);
+}
+
+const OWNER_FILE = "owner.sha256";
+
+function sha256(value: string): Buffer {
+  return crypto.createHash("sha256").update(value).digest();
+}
+
+/** Crea la carpeta del informe con la huella de su llave de borrado. Si falla, el informe sigue sin llave. */
+async function saveOwnerToken(id: string): Promise<string | undefined> {
+  const token = crypto.randomBytes(24).toString("base64url");
+  try {
+    const dir = path.join(config.dataDir, "reports", id);
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(path.join(dir, OWNER_FILE), sha256(token).toString("hex"), { mode: 0o600 });
+    return token;
+  } catch (err) {
+    console.error(`No se pudo guardar la llave del informe ${id}:`, err);
+    return undefined;
+  }
 }
 
 function reportPath(id: string): string {

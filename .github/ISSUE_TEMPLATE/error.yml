@@ -1,0 +1,54 @@
+name: Reportar un error
+description: Algo no funciona como debería.
+labels: ["error"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Si es un problema de **seguridad**, no lo reportes aquí: sigue [SECURITY.md](https://github.com/Pedros178/rampa/security/policy).
+        No pegues claves de API, tokens ni datos personales.
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasó
+      description: Qué hiciste, qué esperabas y qué ocurrió.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Cómo reproducirlo
+      placeholder: |
+        1. Abrí …
+        2. Escribí …
+        3. Vi …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Dónde
+      options:
+        - La aplicación web
+        - La línea de comandos (rampa audit / rampa fix)
+        - La GitHub Action
+        - El índice público
+        - Otro
+    validations:
+      required: true
+  - type: input
+    id: report
+    attributes:
+      label: Enlace al informe (si aplica)
+      placeholder: https://…/a/…
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Rampa
+      description: Aparece al pie de la aplicación, o en package.json.
+      placeholder: "1.0.0"
+  - type: textarea
+    id: env
+    attributes:
+      label: Entorno
+      description: Navegador, sistema operativo y, si usas tecnología de apoyo, cuál (lector de pantalla, ampliador, control por voz…).

@@ -62,7 +62,9 @@ export function App() {
       </main>
       <footer className="no-print mx-auto max-w-7xl px-5 pb-10 pt-16 text-sm text-mist-400 sm:px-8">
         <div className="flex flex-col gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-xl">{t.footer}</p>
+          <p className="max-w-xl">
+            {t.footer} <span className="whitespace-nowrap">Rampa v{import.meta.env.RAMPA_VERSION}</span>
+          </p>
           <nav aria-label={lang === "es" ? "Sobre Rampa" : "About Rampa"}>
             <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <li>

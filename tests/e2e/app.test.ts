@@ -223,6 +223,7 @@ describe("UI", () => {
     await page.getByRole("heading", { name: "Issues found" }).waitFor({ timeout: 120_000 });
     for (const name of [
       "Live it: walk in their shoes",
+      "Where to start",
       "What your page sounds like with a screen reader",
       "The keyboard path",
       "How other people see your page",
@@ -241,6 +242,43 @@ describe("UI", () => {
     const filtered = await page.getByRole("article").count();
     expect(filtered).toBeGreaterThan(0);
     expect(filtered).toBeLessThan(all);
+
+    // Plan de acción: hoja de cálculo y declaración de accesibilidad, generadas en el navegador.
+    const csv = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download CSV" }).click();
+    const file = await csv;
+    expect(file.suggestedFilename()).toMatch(/^rampa-.+\.csv$/);
+    const rows = (await fs.readFile(await file.path(), "utf8")).trim().split("\r\n");
+    expect(rows[0]).toContain("Priority,Severity,Problem");
+    const shown = (await (await fetch(`${base}/api/reports/${page.url().split("/a/")[1]}`)).json()) as AuditReport;
+    expect(rows.length).toBe(shown.issues.length + 1);
+    await page.getByRole("button", { name: "Accessibility statement" }).click();
+    await page.getByLabel("Organization (optional)").fill("Test City Hall");
+    const preview = await page.getByRole("region", { name: "Statement preview" }).textContent();
+    expect(preview).toContain("Test City Hall is committed to making");
+    expect(preview).toContain("**Partially conformant**");
+
+    // Volver a auditar: el informe nuevo se compara con el anterior de la misma página.
+    const firstUrl = page.url();
+    await page.getByRole("button", { name: "Audit again" }).click();
+    await page.waitForURL((u) => u.href !== firstUrl && /\/a\/[A-Za-z0-9_-]+$/.test(u.pathname));
+    await page.getByRole("heading", { name: "Issues found" }).waitFor({ timeout: 120_000 });
+    expect(await page.getByText("Your previous audit of this page").count()).toBe(1);
+    expect(await page.getByText("same score").count()).toBe(1);
+
+    // Quien creó el informe puede borrarlo del servidor (con confirmación).
+    const secondId = new URL(page.url()).pathname.split("/a/")[1];
+    page.once("dialog", (d) => void d.accept());
+    await page.getByRole("button", { name: "Delete report" }).click();
+    await page.waitForURL((u) => u.pathname === "/");
+    expect((await fetch(`${base}/api/reports/${secondId}`)).status).toBe(404);
+
+    // La portada muestra los informes recientes de este navegador (el borrado ya no), y se pueden quitar.
+    await page.goto(base);
+    await page.getByRole("heading", { name: "Your recent reports" }).waitFor();
+    expect(await page.locator("section[aria-labelledby=recent-title] li").count()).toBe(1);
+    await page.getByRole("button", { name: "Clear history" }).click();
+    expect(await page.getByRole("heading", { name: "Your recent reports" }).count()).toBe(0);
     expect(errors).toEqual([]);
     await page.close();
   });
@@ -251,9 +289,21 @@ describe("UI", () => {
     await page.goto(base);
     expect(await axeViolations(page)).toEqual([]);
 
-    const reports = await fs.readdir(path.join(dataDir, "reports"));
+    // Un informe auditado desde la web (los del índice usan direcciones internas como «demo:/mejorada/»).
+    const reports: string[] = [];
+    for (const dir of await fs.readdir(path.join(dataDir, "reports"))) {
+      const r = JSON.parse(await fs.readFile(path.join(dataDir, "reports", dir, "report.json"), "utf8").catch(() => "{}")) as Partial<AuditReport>;
+      if (r.url?.startsWith("http")) reports.push(dir);
+    }
     await page.goto(`${base}/a/${reports[0]}`);
     await page.getByRole("heading", { name: /Problemas encontrados|Issues found/ }).waitFor();
+    expect(await axeViolations(page)).toEqual([]);
+    // Con el panel de la declaración abierto (formulario y vista previa desplazable).
+    await page.getByRole("button", { name: /Declaración de accesibilidad|Accessibility statement/ }).click();
+    expect(await axeViolations(page)).toEqual([]);
+    // La portada con la lista de informes recientes.
+    await page.goto(base);
+    await page.getByRole("heading", { name: /Tus informes recientes|Your recent reports/ }).waitFor();
     expect(await axeViolations(page)).toEqual([]);
 
     await page.goto(`${base}/indice`);

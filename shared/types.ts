@@ -334,6 +334,17 @@ export interface PublicConfig {
   demoPath: string;
   /** Días que se guardan los informes (0: no se borran solos). */
   retentionDays: number;
+  /** Versión de Rampa que responde. */
+  version: string;
+}
+
+/** Respuesta al crear una auditoría. */
+export interface CreateAuditResponse {
+  id: string;
+  mode: "ai" | "rules";
+  notice?: string;
+  /** Llave para borrar el informe después. Solo la recibe quien lo creó; el servidor guarda su huella. */
+  deleteToken?: string;
 }
 
 export interface CreateAuditRequest {

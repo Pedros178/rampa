@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar una vulnerabilidad (en privado)
+    url: https://github.com/Pedros178/rampa/security/policy
+    about: Los problemas de seguridad no se reportan en un issue público. Sigue la política de seguridad.
+  - name: Cómo mide Rampa
+    url: https://github.com/Pedros178/rampa#cómo-funciona
+    about: Antes de reportar un puntaje que no esperabas, revisa cómo se calcula.

@@ -1,0 +1,38 @@
+name: Publicar versión
+
+# Al publicar una versión vX.Y.Z, la etiqueta de versión mayor (vX) pasa a apuntar a ella, para que
+# quien usa `Pedros178/rampa@vX` reciba las correcciones sin cambiar su flujo.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  major-tag:
+    name: Mover la etiqueta de versión mayor
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Mover vX a la versión publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+            echo "La etiqueta «$TAG» no tiene la forma vX.Y.Z: no se mueve nada."
+            exit 0
+          fi
+          MAJOR="v${BASH_REMATCH[1]}"
+          SHA=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+          if gh api "repos/$REPO/git/ref/tags/$MAJOR" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/$REPO/git/refs/tags/$MAJOR" -f sha="$SHA" -F force=true --silent
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$MAJOR" -f sha="$SHA" --silent
+          fi
+          echo "### $MAJOR → $TAG (\`${SHA:0:7}\`)" >> "$GITHUB_STEP_SUMMARY"

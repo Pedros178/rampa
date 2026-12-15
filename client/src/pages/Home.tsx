@@ -1,7 +1,9 @@
 import { ArrowRight, Bot, Ear, Eye, GitPullRequest, Keyboard, ListChecks, LoaderCircle, Route, ShieldCheck, Sparkles, Trophy, Users, WandSparkles } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { PublicConfig } from "../../../shared/types";
+import { RecentAudits } from "../components/RecentAudits";
 import { api } from "../lib/api";
+import { keepOwnerToken } from "../lib/history";
 import { useI18n } from "../lib/i18n";
 import { Link, navigate } from "../lib/router";
 
@@ -25,6 +27,7 @@ export function Home() {
     try {
       const res = await api.create({ url: target, lang, useAI: useAI && Boolean(config?.aiEnabled) });
       if (res.notice) sessionStorage.setItem(`rampa.notice.${res.id}`, res.notice);
+      keepOwnerToken(res.id, res.deleteToken);
       navigate(`/a/${res.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -128,6 +131,8 @@ export function Home() {
           </form>
         </div>
       </section>
+
+      <RecentAudits />
 
       <section className="mx-auto max-w-7xl px-5 sm:px-8" aria-label={t.navHow}>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

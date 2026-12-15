@@ -134,6 +134,12 @@ export class JobQueue {
     this.waiting.forEach(({ job }, i) => this.emit(job, { type: "status", status: "queued", position: i + 1 }));
   }
 
+  /** Olvida una auditoría terminada (por ejemplo, cuando su dueño borra el informe). */
+  forget(id: string): void {
+    const job = this.jobs.get(id);
+    if (job && (job.status === "done" || job.status === "error")) this.jobs.delete(id);
+  }
+
   private sweep(): void {
     const now = Date.now();
     for (const [id, job] of this.jobs) {

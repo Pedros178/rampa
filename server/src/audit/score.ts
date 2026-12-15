@@ -1,18 +1,15 @@
 import type { Impact, Issue, Score } from "../../../shared/types.js";
+import { wcagLevel } from "../../../shared/wcag.js";
 
 const WEIGHT: Record<Impact, number> = { critical: 14, serious: 8, moderate: 3.5, minor: 1 };
 const BEST_PRACTICE_FACTOR = 0.5;
 
-/** Criterios de nivel AAA: deseables, pero no obligatorios; cuentan la mitad, como las buenas prácticas. */
-const AAA = new Set([
-  "1.2.6", "1.2.7", "1.2.8", "1.2.9", "1.3.6", "1.4.6", "1.4.7", "1.4.8", "1.4.9", "2.1.3", "2.2.3", "2.2.4", "2.2.5", "2.2.6",
-  "2.3.2", "2.3.3", "2.4.8", "2.4.9", "2.4.10", "2.4.12", "2.4.13", "2.5.5", "2.5.6", "3.1.3", "3.1.4", "3.1.5", "3.1.6",
-  "3.2.5", "3.3.5", "3.3.6", "3.3.9",
-]);
-
+/**
+ * Criterios de nivel AAA y buenas prácticas: deseables, pero no obligatorios; cuentan la mitad.
+ * Sin criterios WCAG también cuenta como opcional (every() de una lista vacía es true).
+ */
 export function isOptional(wcag: string[]): boolean {
-  // Sin criterios WCAG también cuenta como opcional (every() de una lista vacía es true).
-  return wcag.every((c) => AAA.has(c));
+  return wcag.every((c) => wcagLevel(c) === "AAA");
 }
 
 /**

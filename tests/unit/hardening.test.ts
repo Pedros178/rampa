@@ -244,9 +244,15 @@ describe("servidor HTTP endurecido", () => {
   let server: Server;
   let base = "";
   let queue: JobQueue;
+  let dataDir = "";
+  let savedDataDir = "";
 
   beforeAll(async () => {
     const { createApp } = await import("../../server/src/app");
+    const { config } = await import("../../server/src/config");
+    savedDataDir = config.dataDir;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "rampa-http-"));
+    config.dataDir = dataDir;
     // Cola sin trabajadores: nada abre un navegador.
     queue = new JobQueue(0, 100);
     const { app } = createApp({ queue, requests: new RequestLimiter(40), streams: new ConnectionCap(1, 5) });
@@ -255,9 +261,80 @@ describe("servidor HTTP endurecido", () => {
     });
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   });
-  afterAll(() => {
+  afterAll(async () => {
+    const { config } = await import("../../server/src/config");
+    config.dataDir = savedDataDir;
+    fs.rmSync(dataDir, { recursive: true, force: true });
     server.closeAllConnections();
     return new Promise<void>((r) => server.close(() => r()));
+  });
+
+  it("expone la versión en la salud y la configuración", async () => {
+    const health = (await (await fetch(`${base}/api/health`)).json()) as { version: string };
+    expect(health.version).toMatch(/^\d+\.\d+\.\d+/);
+    const cfg = (await (await fetch(`${base}/api/config`)).json()) as { version: string };
+    expect(cfg.version).toBe(health.version);
+  });
+
+  describe("borrar un informe", () => {
+    const create = async (ip: string) => {
+      const res = await fetch(`${base}/api/audits`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({ url: "demo", lang: "es", useAI: false }),
+      });
+      expect(res.status).toBe(202);
+      return (await res.json()) as { id: string; deleteToken?: string };
+    };
+    const remove = (id: string, token?: string) =>
+      fetch(`${base}/api/reports/${id}`, { method: "DELETE", headers: token ? { authorization: `Bearer ${token}` } : {} });
+    const finish = (id: string) => {
+      // Simula que la auditoría terminó: hay informe y la tarea quedó «hecha».
+      fs.writeFileSync(path.join(dataDir, "reports", id, "report.json"), "{}");
+      fs.writeFileSync(path.join(dataDir, "reports", id, "shot-1.jpg"), "x");
+      queue.get(id)!.status = "done";
+    };
+
+    it("quien crea la auditoría recibe una llave; en disco solo queda su huella", async () => {
+      const { id, deleteToken } = await create("198.51.100.40");
+      expect(deleteToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      const stored = fs.readFileSync(path.join(dataDir, "reports", id, "owner.sha256"), "utf8");
+      expect(stored).toMatch(/^[0-9a-f]{64}$/);
+      expect(stored).not.toContain(deleteToken!);
+      // La huella nunca se sirve como recurso del informe.
+      expect((await fetch(`${base}/api/reports/${id}/assets/owner.sha256`)).status).toBe(404);
+    });
+
+    it("no se puede borrar mientras la auditoría está en curso", async () => {
+      const { id, deleteToken } = await create("198.51.100.41");
+      expect((await remove(id, deleteToken)).status).toBe(409);
+      expect(fs.existsSync(path.join(dataDir, "reports", id))).toBe(true);
+    });
+
+    it("sin llave o con otra llave: 403; con la suya: 204 y desaparece todo", async () => {
+      const a = await create("198.51.100.42");
+      const b = await create("198.51.100.43");
+      finish(a.id);
+      expect((await remove(a.id)).status).toBe(403);
+      expect((await remove(a.id, b.deleteToken)).status).toBe(403);
+      expect((await remove(a.id, "x".repeat(32))).status).toBe(403);
+      expect((await fetch(`${base}/api/reports/${a.id}`)).status).toBe(200);
+      const ok = await remove(a.id, a.deleteToken);
+      expect(ok.status).toBe(204);
+      expect(fs.existsSync(path.join(dataDir, "reports", a.id))).toBe(false);
+      expect((await fetch(`${base}/api/reports/${a.id}`)).status).toBe(404);
+      expect(queue.get(a.id)).toBeUndefined();
+      expect((await remove(a.id, a.deleteToken)).status).toBe(404);
+    });
+
+    it("los informes sin dueño (los del índice) no se pueden borrar", async () => {
+      const id = "indexrep01";
+      fs.mkdirSync(path.join(dataDir, "reports", id), { recursive: true });
+      fs.writeFileSync(path.join(dataDir, "reports", id, "report.json"), "{}");
+      expect((await remove(id, "a".repeat(32))).status).toBe(403);
+      expect(fs.existsSync(path.join(dataDir, "reports", id, "report.json"))).toBe(true);
+      expect((await remove("../etc", "a".repeat(32))).status).toBe(404);
+    });
   });
 
   it("manda las cabeceras de seguridad", async () => {

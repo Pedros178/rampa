@@ -4,6 +4,7 @@ import type { Grade, IndexEntry, IndexResult, IndexStats, IndexSummary, Lang } f
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { Link } from "../lib/router";
+import { ShareButtons } from "../components/ShareButtons";
 import { safeHref } from "../lib/safe";
 
 const GRADES: Grade[] = ["A", "B", "C", "D", "F"];
@@ -420,6 +421,19 @@ export function IndexSetPage({ id }: { id: string }) {
               {data.updatedAt && x.updated(fmtDate(data.updatedAt, lang))}
               {data.set.note && <> · {data.set.note[lang]}</>}
             </p>
+            {stats && stats.average != null && (
+              <div className="mt-4">
+                <ShareButtons
+                  url={`${window.location.origin}/indice/${data.set.id}`}
+                  title={data.set.title[lang]}
+                  text={
+                    lang === "es"
+                      ? `${data.set.title[lang]}: promedio de ${stats.average}/100 en accesibilidad en ${stats.audited} sitios, según Rampa.`
+                      : `${data.set.title[lang]}: an average accessibility score of ${stats.average}/100 across ${stats.audited} sites, according to Rampa.`
+                  }
+                />
+              </div>
+            )}
           </header>
 
           <div aria-live="polite">

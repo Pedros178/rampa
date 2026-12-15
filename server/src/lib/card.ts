@@ -53,12 +53,14 @@ export function cardHtml(input: CardInput): string {
   const circ = 2 * Math.PI * r;
   const ring = s
     ? `<div class="score">
+        <div class="ring">
         <svg width="236" height="236" viewBox="0 0 236 236" aria-hidden="true">
           <circle cx="118" cy="118" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="22"/>
           <circle cx="118" cy="118" r="${r}" fill="none" stroke="${scoreColor(s.before)}" stroke-width="22" stroke-linecap="round"
             stroke-dasharray="${((circ * Math.max(0, Math.min(100, s.before))) / 100).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 118 118)"/>
         </svg>
         <div class="value"><b>${s.before}</b><span>${e(t.of)}</span></div>
+        </div>
         <div class="grade" style="background:${scoreColor(s.before)}">${e(s.gradeBefore)}</div>
       </div>`
     : "";
@@ -101,11 +103,12 @@ export function cardHtml(input: CardInput): string {
   ul { list-style: none; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
   li { display: flex; align-items: center; gap: 10px; font-size: 24px; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.06); }
   li i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
-  .score { position: relative; width: 236px; height: 236px; flex: none; }
+  .score { flex: none; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .ring { position: relative; width: 236px; height: 236px; }
   .value { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .value b { font-size: 86px; font-weight: 800; letter-spacing: -3px; line-height: 1; }
   .value span { font-size: 20px; color: #8b93a7; margin-top: 4px; }
-  .grade { position: absolute; right: -6px; top: -6px; width: 64px; height: 64px; border-radius: 18px; color: #07090d;
+  .grade { width: 64px; height: 64px; border-radius: 18px; color: #07090d;
            font-size: 38px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
   .after { margin-top: 22px; font-size: 26px; color: #cfd4df; display: flex; align-items: baseline; gap: 10px; }
   .after b { font-size: 40px; font-weight: 800; }
@@ -139,7 +142,8 @@ export function cardHtml(input: CardInput): string {
 export function shortUrl(url: string): string {
   try {
     const u = new URL(url);
-    return u.hostname.replace(/^www\./, "") + (u.pathname === "/" ? "" : u.pathname);
+    // host incluye el puerto si no es el de siempre.
+    return u.host.replace(/^www\./, "") + (u.pathname === "/" ? "" : u.pathname);
   } catch {
     return url;
   }
@@ -151,7 +155,8 @@ export function reportCardInput(r: AuditReport): CardInput {
     lang: r.lang,
     kicker: r.lang === "es" ? "Informe de accesibilidad" : "Accessibility report",
     title: r.title || shortUrl(r.url),
-    subtitle: shortUrl(r.url),
+    // Sin título propio, la dirección ya es el título: no se repite.
+    subtitle: r.title ? shortUrl(r.url) : undefined,
     score: { before: r.scoreBefore.value, gradeBefore: r.scoreBefore.grade, after: r.scoreAfter.value, gradeAfter: r.scoreAfter.grade },
     counts: r.scoreBefore.counts,
     footer: r.lang === "es" ? `Auditado el ${date}` : `Audited on ${date}`,

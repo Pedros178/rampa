@@ -1,0 +1,27 @@
+name: Proponer una idea
+description: Una prueba nueva, una mejora o algo que te gustaría que Rampa hiciera.
+labels: ["idea"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qué problema resuelve
+      description: ¿A quién ayuda y qué barrera de accesibilidad o qué dificultad atiende?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Tu propuesta
+      description: Cómo te imaginas que funcione.
+    validations:
+      required: true
+  - type: input
+    id: wcag
+    attributes:
+      label: Criterio WCAG relacionado (si lo hay)
+      placeholder: "2.4.11 Foco no oculto"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas que consideraste

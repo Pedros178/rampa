@@ -27,6 +27,8 @@ La mayoría de los auditores de accesibilidad devuelven una lista de reglas fall
 | ¿Qué cambio exacto hago? | Código antes/después para cada problema, aplicado en vivo y **re-medido**: el informe marca qué problemas desaparecieron de verdad. |
 | ¿Y quién lo cambia en mi código? | **`rampa fix`** encuentra la línea exacta en tu HTML, CSS o JSX y la corrige. En GitHub, la Action abre el **pull request** sola. |
 | ¿Qué tan grave es? | Un puntaje 0–100 calculado **solo con pruebas reproducibles**, nunca con la opinión de la IA. Con insignia para tu README. |
+| ¿Por dónde empiezo? | Un **plan de acción** por gravedad (lo que se arregla hoy y lo que necesita a una persona), como lista de tareas, **CSV** o **declaración de accesibilidad** en borrador. Cada criterio WCAG con su nombre y la explicación oficial. |
+| ¿Mejoramos desde la última vez? | Tus informes quedan en tu navegador, sin cuentas: al **volver a auditar** la misma página ves cuánto subió o bajó. |
 | ¿Cómo estamos como sector o como país? | El **índice público**: Rampa audita conjuntos de sitios (por ejemplo, los portales de los 32 estados de México) y publica el ranking, con cada puntaje enlazado a su informe. |
 
 ### Vívelo: ponte en sus zapatos
@@ -55,7 +57,21 @@ Con zoom al 400 % Rampa no solo detecta que la página se sale de la pantalla: *
 
 ![Zoom, lectura y motricidad](docs/adapt.png)
 
+### Por dónde empezar: el plan de acción
+
+Las barreras ordenadas por gravedad y por cuántas personas afectan, separadas en **arreglos rápidos** (Rampa ya tiene la corrección) y lo que **necesita a una persona** (un texto alternativo, una decisión de diseño). Se copia como lista de tareas en Markdown para un issue, o se descarga en **CSV** para una hoja de cálculo (protegido contra la inyección de fórmulas).
+
+![Plan de acción](docs/plan.png)
+
+### Declaración de accesibilidad
+
+Un borrador con el modelo de la W3C, con tu organización, tu contacto y las barreras conocidas. Es honesto: con barreras dice «parcialmente conforme», y sin barreras detectadas no declara conformidad, sino que pide la evaluación manual que las pruebas automáticas no pueden reemplazar.
+
+![Declaración de accesibilidad](docs/statement.png)
+
 ### Cada problema, explicado y con su corrección
+
+Con el nombre del criterio WCAG, su nivel y un enlace a la explicación oficial de la W3C (el catálogo completo de WCAG 2.2, en español y en inglés, vive en `shared/wcag.ts`).
 
 ![Tarjeta de problema](docs/issue.png)
 
@@ -75,12 +91,24 @@ Con zoom al 400 % Rampa no solo detecta que la página se sale de la pantalla: *
 
 ### Compártelo: el puntaje viaja con el enlace
 
-Al pegar el enlace de un informe en WhatsApp, X, LinkedIn o Slack aparece una tarjeta con el puntaje, la calificación y las barreras por gravedad, dibujada por el propio Rampa al terminar cada auditoría. Los informes se comparten por enlace pero no aparecen en buscadores.
+Al pegar el enlace de un informe en WhatsApp, X, LinkedIn o Slack aparece una tarjeta con el puntaje, la calificación y las barreras por gravedad, dibujada por el propio Rampa al terminar cada auditoría. El informe y el índice tienen botones para compartir en WhatsApp, X, LinkedIn y Facebook (y el menú del sistema en el teléfono). Los informes se comparten por enlace pero no aparecen en buscadores.
+
+<img src="docs/share-card.png" alt="Tarjeta para compartir de la tienda de ejemplo: 11 de 100, calificación F; 3 barreras críticas, 9 graves y 7 moderadas; con las correcciones de Rampa, 43 (D)" width="600">
+
+### Tu historial, sin cuentas
+
+- **Tus informes recientes** aparecen en la portada. Viven solo en tu navegador: el servidor no sabe quién auditó qué.
+- **Volver a auditar** con un clic: el informe nuevo se compara con tu auditoría anterior de la misma página (+N / −N puntos).
+- **Borrar un informe:** al crear una auditoría tu navegador recibe una llave secreta (el servidor solo guarda su huella). Con ella, al final del informe puedes borrarlo del servidor al momento, con sus capturas y su tarjeta.
 
 ### Transparente: metodología y privacidad
 
 - **`/metodologia`** explica qué prueba Rampa, con qué criterio WCAG, cómo calcula el puntaje (la fórmula completa), qué hace la IA y qué no, y lo que las pruebas automáticas no pueden ver.
 - **`/privacidad`** dice qué se guarda, cuánto tiempo y quién lo ve. Sin cookies, sin analítica, sin rastreadores.
+
+| Metodología | Privacidad |
+|---|---|
+| ![Metodología](docs/methodology.png) | ![Privacidad](docs/privacy.png) |
 
 > Las capturas son de la tienda de demostración incluida (`/demo/`), una página hecha a propósito con barreras típicas, en **modo reglas**.
 
@@ -158,6 +186,10 @@ curl -X POST https://tu-dominio/api/index/mx-estados/run -H "Authorization: Bear
 
 El endpoint no existe si `RAMPA_ADMIN_TOKEN` no está configurado, compara el token en tiempo constante y no permite dos corridas del mismo conjunto a la vez. Los resultados se escriben a medida que avanzan, y la página se actualiza sola mientras corre.
 
+### API
+
+Todo lo que hace la interfaz pasa por una API HTTP con JSON: crear una auditoría, seguirla en vivo (Server-Sent Events), leer, borrar el informe y el índice. Está documentada en **[docs/api.md](docs/api.md)**.
+
 ---
 
 ## Cómo funciona
@@ -219,7 +251,7 @@ Auditar una URL arbitraria con un navegador real es, por diseño, una puerta a a
 - **La IA, con correa corta:** el contenido de la página es dato, no instrucciones; las herramientas solo navegan dentro del mismo sitio; la IA nunca pone el puntaje; en `rampa fix` se rechaza cualquier edición de la IA que agregue scripts, `javascript:`, iframes, `eval`, peticiones de red, acceso a cookies o direcciones externas nuevas, y todo cambio de IA va marcado para revisión humana.
 - **Lo que ven los visitantes:** CSP estricta, enlaces limitados a `http(s)`, metadatos y tarjetas escapados (las tarjetas se dibujan sin JavaScript y sin red), Markdown que neutraliza HTML, enlaces, menciones y referencias.
 - **Abuso y costo:** límites por visitante (IPv4 o bloque `/64` de IPv6) por día y por minuto, tope global diario de auditorías con IA, tope de conexiones en vivo, cola con tamaño máximo, tiempos máximos para cabeceras y peticiones, y apagado ordenado.
-- **Sin fugas:** los errores internos nunca llegan al visitante, los informes usan identificadores aleatorios de ~82 bits y `noindex`, la dirección pública no se toma de la cabecera `Host`, y los informes se borran a los 30 días.
+- **Sin fugas:** los errores internos nunca llegan al visitante, los informes usan identificadores aleatorios de ~82 bits y `noindex`, la dirección pública no se toma de la cabecera `Host`, y los informes se borran a los 30 días. Quien creó un informe puede borrarlo antes con su llave (el servidor solo guarda su huella SHA-256 y la compara en tiempo constante).
 - **Cadena de suministro:** lockfile, `npm audit` en CI, Dependabot, revisión de dependencias en cada PR, CodeQL y todas las acciones de GitHub fijadas por SHA.
 
 ## Pruebas
@@ -230,20 +262,21 @@ npm run check
 
 Corre el verificador de tipos, el lint estricto (oxlint con reglas que usan los tipos, accesibilidad en JSX y promesas sin esperar) y las pruebas unitarias. Lo mismo corre en CI en cada cambio, junto con las pruebas de punta a punta, la construcción de la imagen de Docker, `npm audit` y CodeQL.
 
-130 pruebas unitarias en 14 archivos:
+149 pruebas unitarias en 15 archivos:
 
 - Filtro de red, contraste WCAG, puntaje, linealización del lector de pantalla, fusión de problemas IA + reglas, límites diarios.
 - Legibilidad (sílabas en español con diptongos e hiatos, escalas INFLESZ y Flesch), problemas de adaptación, Vívelo, insignia y resumen en Markdown.
 - **El corrector de código:** localizar elementos en HTML y JSX, analizar CSS, cada corrección segura, y una prueba de ida y vuelta que audita la tienda, corrige el código, la **vuelve a auditar** y comprueba que las barreras corregidas desaparecieron.
 - **La IA con un cliente de Claude simulado** (sin gastar tokens): el bucle del agente ejecuta sus herramientas de verdad en Chromium, rechaza entradas inválidas y el historial solo crece; las ediciones de código solo se aplican si son exactas; la lectura fácil pide salida estructurada y maneja los rechazos.
 - El índice: estadísticas, corridas y validación de los conjuntos incluidos.
-- **Seguridad:** el proxy de salida con un DNS que cambia de respuesta, puertos y métodos bloqueados y el tope de bytes; la integridad de las mediciones frente a una página que hace trampa; las cabeceras, los límites por minuto con rotación de IPv6, el tope de conexiones en vivo, la cabecera `Host` falsa, el JSON mal formado, los mensajes de error públicos, el Markdown y los metadatos con texto malicioso, el entorno sin secretos del navegador, la retención de informes, el apagado ordenado y el filtro de ediciones peligrosas de la IA.
+- **Para llevar el informe a tu equipo:** el orden del plan de acción, la lista de tareas y la declaración con texto malicioso neutralizado, el CSV contra la inyección de fórmulas, el historial y las llaves del navegador (datos raros descartados, máximos, almacenamiento bloqueado), y el catálogo WCAG 2.2 completo (86 criterios: 31 A, 24 AA, 31 AAA).
+- **Seguridad:** el proxy de salida con un DNS que cambia de respuesta, puertos y métodos bloqueados y el tope de bytes; la integridad de las mediciones frente a una página que hace trampa; las cabeceras, los límites por minuto con rotación de IPv6, el tope de conexiones en vivo, la cabecera `Host` falsa, el JSON mal formado, los mensajes de error públicos, el Markdown y los metadatos con texto malicioso, el entorno sin secretos del navegador, la retención de informes, el borrado con llave (403 sin ella o con otra, 409 mientras corre, los del índice protegidos y la huella que nunca se sirve), el apagado ordenado y el filtro de ediciones peligrosas de la IA.
 
 ```bash
 npm run test:e2e
 ```
 
-De punta a punta con el servidor compilado: rechaza direcciones privadas, audita la tienda de demostración por la API y por la interfaz y comprueba que se detectan todas las barreras plantadas (incluidas zoom, espaciado, lectura y tamaño de los botones), que el CSS de zoom se verificó, que en Vívelo la persona queda **bloqueada hoy y lo logra con las correcciones**, la insignia, la protección del índice y el ranking de las tres versiones de la tienda (original < después de `rampa fix` < corregida). Y **pasa axe-core sobre la propia interfaz de Rampa** (WCAG 2.2 AA, sin violaciones) en la página de inicio, un informe, el índice, la metodología y la privacidad. También comprueba la tarjeta para compartir y los metadatos del enlace de cada informe. Esa prueba ya encontró fallas reales en la interfaz durante el desarrollo, la última un bloque de código desplazable que no se podía enfocar con el teclado; todas están corregidas.
+De punta a punta con el servidor compilado: rechaza direcciones privadas, audita la tienda de demostración por la API y por la interfaz y comprueba que se detectan todas las barreras plantadas (incluidas zoom, espaciado, lectura y tamaño de los botones), que el CSS de zoom se verificó, que en Vívelo la persona queda **bloqueada hoy y lo logra con las correcciones**, la insignia, la protección del índice y el ranking de las tres versiones de la tienda (original < después de `rampa fix` < corregida). Y **pasa axe-core sobre la propia interfaz de Rampa** (WCAG 2.2 AA, sin violaciones) en la página de inicio, un informe, el índice, la metodología y la privacidad. También comprueba la tarjeta para compartir y los metadatos del enlace de cada informe, el plan de acción, el CSV, la declaración, **volver a auditar** con la comparación contra la auditoría anterior, **borrar el informe** y la lista de informes recientes. Esa prueba ya encontró fallas reales en la interfaz durante el desarrollo, la última un bloque de código desplazable que no se podía enfocar con el teclado; todas están corregidas.
 
 ## Correrlo en tu máquina
 
@@ -353,7 +386,7 @@ El modo reglas no tiene costo por auditoría, y `rampa fix` sin `--ai` tampoco. 
 ## Estructura
 
 ```
-.github/           CI, CodeQL y Dependabot
+.github/           CI, CodeQL, Dependabot, publicación de versiones y plantillas de issues y pull requests
 action.yml         GitHub Action (auditar, comentar el PR, abrir el PR con correcciones)
 client/            Interfaz (React 19, Vite, Tailwind 4)
   src/components/  Vista en vivo, informe, Vívelo, lector de pantalla, teclado, visión, adaptación, código
@@ -369,9 +402,10 @@ server/
   src/lib/         Filtro de red y proxy de salida, límites, retención, tarjetas y metadatos para compartir, insignia, Markdown, mensajes ES/EN
   demo-site/       Tienda de ejemplo con barreras plantadas, después de rampa fix (a-medias/) y corregida (mejorada/)
   index-sets/      Conjuntos de sitios del índice
-shared/            Tipos compartidos entre servidor e interfaz
+shared/            Tipos, catálogo WCAG 2.2 y Markdown seguro, compartidos entre servidor e interfaz
 scripts/           Genera la imagen para compartir de la portada (client/public/og.png)
 docs/seguridad.md  Modelo de amenazas: cada defensa, dónde vive y qué prueba la comprueba
+docs/api.md        La API HTTP
 SECURITY.md        Cómo reportar una vulnerabilidad
 examples/          Flujos de GitHub Actions listos para copiar
 tests/unit/        Pruebas unitarias (incluye la IA con cliente simulado)
@@ -386,6 +420,10 @@ tests/e2e/         Pruebas de punta a punta (API, índice, interfaz y axe sobre 
 - Se audita una página pública por vez (más hasta 3 del mismo sitio con el agente). Páginas detrás de inicio de sesión no están soportadas.
 - `rampa fix` corrige solo lo que puede ubicar sin ambigüedad en tu código; lo demás queda listado en el pull request para una persona. En código que genera el HTML de forma muy dinámica encontrará menos.
 - Las direcciones del conjunto `mx-estados` se escribieron a mano: revísalas antes de publicar el ranking; si alguna cambió, el sitio aparece como «no se pudo auditar» en lugar de recibir un puntaje falso.
+
+## Contribuir
+
+Toda ayuda cuenta: reportar un error, proponer una prueba nueva, mejorar un texto o escribir código. Empieza por **[CONTRIBUTING.md](CONTRIBUTING.md)**; la comunidad sigue el **[código de conducta](CODE_OF_CONDUCT.md)** y los cambios de cada versión están en el **[CHANGELOG](CHANGELOG.md)**.
 
 ## Licencia
 

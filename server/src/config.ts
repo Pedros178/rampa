@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 
 function int(name: string, fallback: number): number {
@@ -16,6 +17,16 @@ function effort(): Effort {
 }
 
 const rootDir = process.env.RAMPA_ROOT ?? process.cwd();
+
+/** Versión publicada (de package.json). */
+function appVersion(): string {
+  try {
+    const { version } = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8")) as { version?: unknown };
+    return typeof version === "string" && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version) ? version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
 
 /** Railway, Render y Fly.io ponen la app detrás de su proxy: en ellos se confía en X-Forwarded-For por defecto. */
 const behindHostProxy = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RENDER || process.env.FLY_APP_NAME);
@@ -51,6 +62,7 @@ function sandboxMode(v: string | undefined): "auto" | "on" | "off" {
 }
 
 export const config = {
+  version: appVersion(),
   port: int("PORT", 3000),
   publicUrl: publicUrl(),
   rootDir,

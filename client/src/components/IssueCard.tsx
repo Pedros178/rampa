@@ -1,6 +1,7 @@
 import { Bot, Check, CircleCheck, CircleX, Copy, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Issue } from "../../../shared/types";
+import { wcagLabel, wcagLevel, wcagUrl } from "../../../shared/wcag";
 import { impactLabel, personaLabel, useI18n } from "../lib/i18n";
 import { impactColor, personaIcon } from "../lib/visual";
 
@@ -137,11 +138,26 @@ export function IssueCard({ issue, index }: { issue: Issue; index: number }) {
           {issue.wcag.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist-400">
               <span>{t.wcag}</span>
-              {issue.wcag.map((w) => (
-                <span key={w} className="rounded-md bg-white/5 px-2 py-0.5 font-mono text-mist-300">
-                  {w}
-                </span>
-              ))}
+              {issue.wcag.map((w) => {
+                const href = wcagUrl(w);
+                const label = wcagLabel(w, lang);
+                return href ? (
+                  <a
+                    key={w}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md bg-white/5 px-2 py-0.5 text-mist-200 underline decoration-white/20 underline-offset-2 hover:bg-white/10 hover:text-mist-100"
+                  >
+                    {label}
+                    {wcagLevel(w) && <span className="ml-1 text-mist-400">({wcagLevel(w)})</span>}
+                  </a>
+                ) : (
+                  <span key={w} className="rounded-md bg-white/5 px-2 py-0.5 font-mono text-mist-300">
+                    {w}
+                  </span>
+                );
+              })}
             </p>
           )}
         </div>

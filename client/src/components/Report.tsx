@@ -1,10 +1,13 @@
-import { ArrowRight, Award, Bot, Check, CircleCheck, CircleX, Download, ExternalLink, Info, Link2, Printer, RotateCcw } from "lucide-react";
+import { ArrowRight, Award, Bot, Check, CircleCheck, CircleX, Download, ExternalLink, History, Info, Link2, LoaderCircle, Printer, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { IMPACTS, PERSONAS, type AuditReport, type Persona } from "../../../shared/types";
+import { api, ApiError } from "../lib/api";
+import { forgetReport, keepOwnerToken, ownerToken, previousAudit, reauditTarget, remember } from "../lib/history";
 import { impactLabel, personaLabel, useI18n } from "../lib/i18n";
-import { Link } from "../lib/router";
+import { Link, navigate } from "../lib/router";
 import { safeHref } from "../lib/safe";
 import { fmtNumber, impactColor, personaIcon } from "../lib/visual";
+import { ActionPlan } from "./ActionPlan";
 import { AdaptPanel } from "./AdaptPanel";
 import { BeforeAfter } from "./BeforeAfter";
 import { FixInCode } from "./FixInCode";
@@ -12,10 +15,20 @@ import { IssueCard } from "./IssueCard";
 import { KeyboardMap } from "./KeyboardMap";
 import { ScoreRing } from "./ScoreRing";
 import { ScreenReaderPlayer } from "./ScreenReaderPlayer";
+import { ShareButtons } from "./ShareButtons";
 import { Vivelo } from "./Vivelo";
 import { VisionSimulator } from "./VisionSimulator";
 
-type SectionId = "vivelo" | "journey" | "issues" | "listen" | "keyboard" | "vision" | "adapt" | "compare" | "code" | "tech";
+type SectionId = "vivelo" | "journey" | "plan" | "issues" | "listen" | "keyboard" | "vision" | "adapt" | "compare" | "code" | "tech";
+
+function siteOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.host.replace(/^www\./, "") + (u.pathname === "/" ? "" : u.pathname);
+  } catch {
+    return url;
+  }
+}
 
 function Section({ id, title, sub, children }: { id: SectionId; title: string; sub?: string; children: React.ReactNode }) {
   return (
@@ -34,12 +47,56 @@ export function Report({ report }: { report: AuditReport }) {
   const [filter, setFilter] = useState<Persona | "all">("all");
   const [copied, setCopied] = useState(false);
   const [badgeCopied, setBadgeCopied] = useState(false);
+  // El historial vive solo en este navegador: se guarda este informe y se busca el anterior de la misma página.
+  const [previous] = useState(() => previousAudit(report, remember(report)));
+  const [reauditing, setReauditing] = useState(false);
+  const [reauditError, setReauditError] = useState<string | null>(null);
+  const target = reauditTarget(report.url, window.location.origin);
+  const reaudit = async () => {
+    if (!target) return;
+    setReauditing(true);
+    setReauditError(null);
+    try {
+      const res = await api.create({ url: target, lang, useAI: report.mode === "ai" });
+      if (res.notice) sessionStorage.setItem(`rampa.notice.${res.id}`, res.notice);
+      keepOwnerToken(res.id, res.deleteToken);
+      navigate(`/a/${res.id}`);
+    } catch (err) {
+      setReauditError(err instanceof Error ? err.message : String(err));
+      setReauditing(false);
+    }
+  };
+  const delta = previous ? report.scoreBefore.value - previous.score : 0;
+  // Solo el navegador que creó la auditoría tiene la llave para borrarla.
+  const [deleteToken] = useState(() => ownerToken(report.id));
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const removeReport = async () => {
+    if (!deleteToken || !window.confirm(t.deleteConfirm)) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.remove(report.id, deleteToken);
+      forgetReport(report.id);
+      navigate("/");
+    } catch (err) {
+      // Si ya no existe, también se olvida aquí.
+      if (err instanceof ApiError && err.status === 404) {
+        forgetReport(report.id);
+        navigate("/");
+        return;
+      }
+      setDeleteError(t.deleteFailed);
+      setDeleting(false);
+    }
+  };
 
   const personasPresent = useMemo(() => PERSONAS.filter((p) => report.issues.some((i) => i.personas.includes(p))), [report.issues]);
   const issues = filter === "all" ? report.issues : report.issues.filter((i) => i.personas.includes(filter));
   const sections: SectionId[] = [
     ...(report.experience ? (["vivelo"] as const) : []),
     ...(report.journey ? (["journey"] as const) : []),
+    "plan",
     "issues",
     "listen",
     "keyboard",
@@ -91,6 +148,25 @@ export function Report({ report }: { report: AuditReport }) {
                 {fmt(t.aiFallback, { note: report.aiNote })}
               </p>
             )}
+            {previous && (
+              <p className="mt-4 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm">
+                <History size={16} className="shrink-0 text-mist-300" aria-hidden="true" />
+                <span className="text-mist-200">
+                  {t.progressPrev} ·{" "}
+                  {fmt(t.progressText, {
+                    date: new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(previous.createdAt)),
+                    before: previous.score,
+                    now: report.scoreBefore.value,
+                  })}
+                </span>
+                <strong className={delta > 0 ? "text-ok" : delta < 0 ? "text-red-300" : "text-mist-200"}>
+                  {delta > 0 ? fmt(t.progressUp, { n: delta }) : delta < 0 ? fmt(t.progressDown, { n: -delta }) : t.progressSame}
+                </strong>
+                <Link href={`/a/${previous.id}`} className="text-lime-300 underline underline-offset-4 hover:text-lime-200">
+                  {t.progressSee}
+                </Link>
+              </p>
+            )}
             <div className="no-print mt-6 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -137,11 +213,38 @@ export function Report({ report }: { report: AuditReport }) {
                 <Printer size={16} aria-hidden="true" />
                 {t.print}
               </button>
+              {target && (
+                <button
+                  type="button"
+                  onClick={() => void reaudit()}
+                  disabled={reauditing}
+                  className="flex items-center gap-2 rounded-xl border border-lime-400/40 bg-lime-400/10 px-4 py-2.5 text-sm font-semibold text-lime-200 hover:bg-lime-400/20 disabled:opacity-70"
+                >
+                  {reauditing ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
+                  {reauditing ? t.reauditing : t.reaudit}
+                </button>
+              )}
               <Link href="/" className="flex items-center gap-2 rounded-xl bg-lime-400 px-4 py-2.5 text-sm font-semibold text-ink-950 hover:bg-lime-300">
                 <RotateCcw size={16} aria-hidden="true" />
                 {t.newAudit}
               </Link>
             </div>
+            <div className="mt-4">
+              <ShareButtons
+                url={`${window.location.origin}/a/${report.id}`}
+                title={report.title || report.url}
+                text={
+                  lang === "es"
+                    ? `${siteOf(report.url)}: ${report.scoreBefore.value}/100 en accesibilidad, según Rampa. ¿Todo el mundo puede usar tu sitio?`
+                    : `${siteOf(report.url)}: ${report.scoreBefore.value}/100 for accessibility, according to Rampa. Can everyone use your site?`
+                }
+              />
+            </div>
+            {reauditError && (
+              <p role="alert" className="no-print mt-3 max-w-3xl rounded-xl border border-critical/40 bg-critical/10 px-4 py-2.5 text-sm text-red-200">
+                {reauditError}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col items-center gap-4">
@@ -221,6 +324,10 @@ export function Report({ report }: { report: AuditReport }) {
             </div>
           </Section>
         )}
+
+        <Section id="plan" title={t.planTitle} sub={t.planSub}>
+          <ActionPlan report={report} />
+        </Section>
 
         <Section id="issues" title={t.issuesTitle}>
           {personasPresent.length > 1 && (
@@ -357,6 +464,29 @@ export function Report({ report }: { report: AuditReport }) {
             )}
           </div>
         </Section>
+
+        {deleteToken && (
+          <section aria-labelledby="delete-title" className="no-print rounded-2xl border border-critical/30 bg-critical/5 p-6">
+            <h2 id="delete-title" className="font-display text-lg font-semibold">
+              {t.deleteTitle}
+            </h2>
+            <p className="mt-1 max-w-3xl text-sm text-mist-300">{t.deleteSub}</p>
+            <button
+              type="button"
+              onClick={() => void removeReport()}
+              disabled={deleting}
+              className="mt-4 flex items-center gap-2 rounded-xl border border-critical/50 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-critical/15 disabled:opacity-70"
+            >
+              {deleting ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
+              {deleting ? t.deleting : t.deleteReport}
+            </button>
+            {deleteError && (
+              <p role="alert" className="mt-3 text-sm text-red-200">
+                {deleteError}
+              </p>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

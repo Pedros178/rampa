@@ -288,7 +288,7 @@ const PRIVACY = {
     notTitle: "Qué no se guarda",
     not: [
       "Tu dirección IP solo se usa en memoria para aplicar los límites diarios y no se escribe en disco. El proveedor donde está alojado Rampa puede registrar accesos según su propia política.",
-      "En tu navegador solo se guarda el idioma que eliges (en el almacenamiento local) y, mientras dura la pestaña, un aviso sobre los límites de la IA.",
+      "En tu navegador (almacenamiento local) se guardan el idioma que eliges, la lista de tus informes recientes y la llave para borrar los que creaste. Nada de eso sale de tu navegador: la lista se quita con «Borrar historial» y todo, borrando los datos del sitio en tu navegador.",
     ],
     aiTitle: "La IA",
     ai: [
@@ -298,7 +298,7 @@ const PRIVACY = {
     sitesTitle: "Si Rampa visitó tu sitio",
     sites: "Rampa se identifica con «Rampa/1.0» en el User-Agent. Visita una sola página por auditoría, no envía formularios ni inicia sesión, y solo hace peticiones de lectura.",
     deleteTitle: "Borrar un informe",
-    delete: "Si necesitas que se borre un informe antes de tiempo, abre una solicitud en el repositorio del proyecto con el enlace del informe.",
+    delete: "Si creaste el informe desde este navegador, al final del informe está el botón «Borrar el informe»: lo elimina del servidor al momento, con sus capturas y su tarjeta. Al crear una auditoría, tu navegador recibe una llave secreta para hacerlo; el servidor solo guarda su huella, así que nadie más puede borrarlo. Si perdiste la llave (otro navegador, datos borrados), abre una solicitud con el enlace del informe.",
     deleteLink: "Abrir una solicitud",
   },
   en: {
@@ -320,7 +320,7 @@ const PRIVACY = {
     notTitle: "What isn't kept",
     not: [
       "Your IP address is only used in memory to apply the daily limits and is never written to disk. The provider hosting Rampa may log requests under its own policy.",
-      "Your browser only stores the language you choose (in local storage) and, while the tab is open, a notice about AI limits.",
+      "Your browser (local storage) keeps the language you choose, the list of your recent reports and the key to delete the ones you created. None of that leaves your browser: “Clear history” removes the list, and clearing the site's data in your browser removes everything.",
     ],
     aiTitle: "The AI",
     ai: [
@@ -330,7 +330,7 @@ const PRIVACY = {
     sitesTitle: "If Rampa visited your site",
     sites: "Rampa identifies itself with “Rampa/1.0” in the User-Agent. It visits one page per audit, doesn't submit forms or log in, and only makes read requests.",
     deleteTitle: "Deleting a report",
-    delete: "If you need a report deleted early, open a request on the project's repository with the report link.",
+    delete: "If you created the report from this browser, the “Delete report” button at the end of the report removes it from the server right away, with its screenshots and card. When you create an audit, your browser receives a secret key for this; the server only keeps its fingerprint, so nobody else can delete it. If you lost the key (another browser, cleared data), open a request with the report link.",
     deleteLink: "Open a request",
   },
 };
