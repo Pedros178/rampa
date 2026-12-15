@@ -27,7 +27,7 @@ Te mantendremos al tanto del avance. Si quieres, te daremos crédito en el aviso
 
 | Versión | Soporte |
 | --- | --- |
-| `main` y la última versión publicada (`v1`) | Sí |
+| `main` (y la última versión publicada, cuando exista) | Sí |
 | Versiones anteriores | No: actualiza a la última |
 
 ## Qué entra en el alcance
@@ -63,7 +63,7 @@ Ejemplos de lo que nos interesa mucho:
 
 ## Security policy (English summary)
 
-**Please do not open a public issue.** Report vulnerabilities privately: go to the repository's **Security** tab, then **Report a vulnerability**. We confirm receipt within 3 business days and give a first assessment within 7 days. We aim to fix critical and high issues within 30 days and publish an advisory when the fix ships. Only `main` and the latest release (`v1`) are supported.
+**Please do not open a public issue.** Report vulnerabilities privately: go to the repository's **Security** tab, then **Report a vulnerability**. We confirm receipt within 3 business days and give a first assessment within 7 days. We aim to fix critical and high issues within 30 days and publish an advisory when the fix ships. Only `main` (and the latest release, once published) is supported.
 
 In scope: the server, web interface, CLI, GitHub Action and Docker image. We especially want reports about SSRF and DNS rebinding, a page tampering with its own score, XSS or injection in the UI, share cards, Markdown or generated pull requests, `rampa fix` writing malicious code, bypassing usage or AI cost limits, and secret leaks. Out of scope: accessibility issues in audited sites, volumetric DoS, deliberately weakened self-hosted configurations (such as limits set to 0, or the CLI's `--allow-private`, which the server never uses), and already-disclosed dependency advisories.
 

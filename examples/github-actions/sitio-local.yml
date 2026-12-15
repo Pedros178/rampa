@@ -25,12 +25,12 @@ jobs:
       - run: npx --yes serve -l 4173 dist &
       - run: npx --yes wait-on http://localhost:4173
 
-      - uses: Pedros178/rampa@v1
+      - uses: Pedros178/rampa@main
         with:
           target: http://localhost:4173
           min-score: 85
 
       # ¿Es HTML estático sin compilar? Basta con la carpeta:
-      # - uses: Pedros178/rampa@v1
+      # - uses: Pedros178/rampa@main
       #   with:
       #     target: ./public
